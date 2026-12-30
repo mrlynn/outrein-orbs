@@ -55,6 +55,7 @@ final class Outrein {
 
     private var line: Line?
     private var opening: Task<Void, Error>?
+    private var isConnected = false
     private var waiting: [Int: AsyncThrowingStream<Message, Error>.Continuation] = [:]
     private var lastID = 0
     private var idle: Task<Void, Never>?
@@ -63,7 +64,7 @@ final class Outrein {
     func open() async throws {
         if opening == nil {
             opening = Task {
-                do { try await start() } catch { close(); throw error }
+                do { try await start(); isConnected = true } catch { close(); throw error }
             }
         }
         try await opening?.value
@@ -100,10 +101,9 @@ final class Outrein {
 
     func close(_ why: String = "The engine stopped.") {
         opening = nil
+        isConnected = false
         idle?.cancel()
-        line?.close()
-        line = nil
-        for id in waiting.keys { finish(id, Problem.closed(why)) }
+        leave(why)
     }
 
     private func start() async throws {
@@ -126,17 +126,22 @@ final class Outrein {
     private func connect(to program: URL, _ arguments: [String]) async throws {
         let new = Line()
         new.onMessage = { [weak self, weak new] in if let self, self.line === new { self.received($0) } }
-        new.onEnd = { [weak self, weak new] in if let self, self.line === new { self.close($0) } }
+        new.onEnd = { [weak self, weak new] in
+            guard let self, self.line === new else { return }
+            // While a connection is being made there may be another one to try, so only this one ends.
+            if self.isConnected { self.close($0) } else { self.leave($0) }
+        }
         do { try new.open(program, arguments) } catch { throw Problem.closed("The engine didn't start.") }
         line = new
         for try await _ in send("hello", ["version": Self.version], within: 20).news {}
     }
 
     /// Lets go of this connection to try another.
-    private func leave() {
+    private func leave(_ why: String = "The engine stopped.") {
         let old = line
         line = nil
         old?.close()
+        for id in waiting.keys { finish(id, Problem.closed(why)) }
     }
 
     /// The model that answers, and the voices.
