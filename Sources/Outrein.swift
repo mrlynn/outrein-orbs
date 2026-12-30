@@ -21,7 +21,26 @@ final class Outrein {
     /// Outrein's program, wherever the app is kept. For testing, ORBS_OUTREIN can name another one.
     static var program: () -> URL? = {
         if let other = ProcessInfo.processInfo.environment["ORBS_OUTREIN"] { return URL(fileURLWithPath: other) }
-        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.outrein.app").flatMap(Bundle.init(url:))?.executableURL
+        return best(of: NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "com.outrein.app"))
+            .flatMap(Bundle.init(url:))?.executableURL
+    }
+
+    /// A Mac can hold several copies of Outrein, and macOS may name an old one first.
+    /// Takes the newest, and between equals the one in an Applications folder (not, say, an open disk image).
+    static func best(of copies: [URL]) -> URL? {
+        func version(_ app: URL) -> String {
+            // Read from the file, because Bundle remembers what it saw before an update.
+            let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+            return info?["CFBundleShortVersionString"] as? String ?? "0"
+        }
+        func isInstalled(_ app: URL) -> Bool { app.deletingLastPathComponent().lastPathComponent == "Applications" }
+        return copies.max { a, b in
+            switch version(a).compare(version(b), options: .numeric) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: !isInstalled(a) && isInstalled(b)
+            }
+        }
     }
 
     private var line: Line?

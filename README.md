@@ -65,7 +65,7 @@ Orbs only listens after you press Talk. It doesn't wait for a name in the backgr
 
 Orbs asks Outrein, and Outrein answers with a model on your Mac. Outrein has to be installed, but it doesn't have to be open.
 
-**You need an Outrein that has the companion connection.** Version 0.7.0 and older don't have it. If yours is too old, the bird tells you to update it.
+**You need an Outrein that has the companion connection.** Version 0.7.0 and older don't have it. If yours is too old, the bird tells you to update it. If your Mac has several copies of Outrein, Orbs uses the newest.
 
 - **Each bird is an Outrein assistant.** Wren, Rook and Scout follow the instructions they have in Outrein, plus the job in `panel.html`. Pip is plain Outrein with a job. Each has their own chat. If Outrein has no assistant with a bird's name, plain Outrein answers.
 - **It stays on your Mac.** Outrein never uses a cloud model for Orbs, even if an assistant is set to one. If there is no model on this Mac, the bird says so.
