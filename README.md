@@ -116,7 +116,7 @@ The earlier robot look is saved as `panel-robots.html`.
 
 ## Build it yourself
 
-You need Xcode's command line tools. This takes a few seconds, then restarts the app. If Outrein 0.8.0 or newer is in Applications, its engine is copied into Orbs.
+You need Xcode's command line tools. This takes a few seconds, then restarts the app. If Outrein 0.8.1 or newer is in Applications, its engine is copied into Orbs.
 
 ```bash
 ~/code/orbs/build.sh
