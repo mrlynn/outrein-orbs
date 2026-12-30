@@ -1,5 +1,7 @@
+import Accelerate
 import AVFoundation
 import Speech
+import os
 
 /// Listens to the microphone and turns speech into words, on this Mac only.
 /// SpeechTranscriber is Apple's on-device recognizer: it has no server mode.
@@ -18,9 +20,13 @@ final class Listener {
     private var deviceWatcher: Any?
     private var transcription: Transcription?
     private var attempt = 0      // lets Stop cancel a start that is still getting ready
+    private var ifSilent = ""
 
-    func start() {
+    /// `handsFree` means: finish by itself when you pause, or when you say nothing.
+    /// `ifSilent` is what the panel says if there were no words.
+    func start(handsFree: Bool = false, ifSilent: String = "I didn't hear any words. Press Talk to try again.") {
         attempt += 1
+        self.ifSilent = ifSilent
         let mine = attempt
         status = Status(listening: true, words: "", note: "Getting ready…")
         Task { [self] in
@@ -34,11 +40,23 @@ final class Listener {
                 transcription = new
                 try startMicrophone(into: new)
                 status.note = "Listening. Your voice stays on this Mac."
+                if handsFree { stopAfterPause(in: new, mine) }
             } catch {
                 guard mine == attempt, status.listening else { return }
                 stopMicrophone()
                 transcription = nil
                 status = Status(note: (error as? Problem)?.message ?? "Something went wrong: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Checks ten times a second whether you have finished.
+    private func stopAfterPause(in transcription: Transcription, _ mine: Int) {
+        Task { [weak self] in
+            var pause = Pause(from: Date())
+            while let self, self.attempt == mine, self.status.listening {
+                if pause.isOver(words: self.status.words, lastSound: transcription.feeder.lastSound, now: Date()) { return self.stop() }
+                try? await Task.sleep(for: .milliseconds(100))
             }
         }
     }
@@ -57,7 +75,7 @@ final class Listener {
             attempt += 1
             if discard { return }
             if status.words.isEmpty {
-                status.note = "I didn't hear any words. Press Talk to try again."
+                status.note = ifSilent
             } else {
                 onHeard(status.words, status.otherHearings)
             }
@@ -105,6 +123,38 @@ final class Listener {
             case .notOnThisMac: "On-device speech isn't available for your language on this Mac, so I won't listen. Nothing was sent anywhere."
             }
         }
+    }
+}
+
+/// Decides when you have finished speaking, from the sound and from the words.
+/// The recognizer reports words about a second late, so the words alone can't tell.
+struct Pause {
+    private var lastWord: Date, letters = 0
+
+    init(from start: Date) { lastWord = start }
+
+    private func wordless(_ now: Date) -> Double { now.timeIntervalSince(lastWord) }
+
+    mutating func isOver(words: String, lastSound: Date?, now: Date) -> Bool {
+        // The recognizer also goes back to add commas and capitals. Only more letters mean more words.
+        let count = words.count { $0.isLetter || $0.isNumber }
+        if count > letters { letters = count; lastWord = now }
+        guard let lastSound else { return wordless(now) > (letters == 0 ? 8 : 2.5) }      // too faint to go by loudness
+        let quiet = now.timeIntervalSince(lastSound), wordless = wordless(now)
+        if letters == 0 { return wordless > 8 && quiet > 1.5 || wordless > 15 }
+        return quiet > 1.5 && wordless > 1.1 || wordless > 4      // a noisy room is never quiet
+    }
+}
+
+/// Tells speech from the steady noise of the room, by how loud it is.
+struct Loudness {
+    private var recent: [Float] = []         // about five seconds
+
+    mutating func isSpeech(_ level: Float) -> Bool {
+        guard level > 0 else { return false }          // a microphone can start with pure silence
+        recent.append(level)
+        if recent.count > 50 { recent.removeFirst() }
+        return level > max(recent.min()! * 3, 0.002)
     }
 }
 
@@ -169,6 +219,10 @@ final class AudioFeeder: @unchecked Sendable {
     private let out: AsyncStream<AnalyzerInput>.Continuation
     private var converter: AVAudioConverter?
     private(set) var gotSound = false
+    private var loudness = Loudness()
+    private let heard = OSAllocatedUnfairLock<Date?>(initialState: nil)
+    /// When something louder than the room was last heard.
+    var lastSound: Date? { heard.withLock { $0 } }
 
     init(to target: AVAudioFormat, _ out: AsyncStream<AnalyzerInput>.Continuation) {
         self.target = target
@@ -176,6 +230,11 @@ final class AudioFeeder: @unchecked Sendable {
     }
 
     func add(_ buffer: AVAudioPCMBuffer) {
+        if let samples = buffer.floatChannelData?[0] {
+            var level: Float = 0
+            vDSP_rmsqv(samples, buffer.stride, &level, vDSP_Length(buffer.frameLength))
+            if loudness.isSpeech(level) { heard.withLock { $0 = Date() } }
+        }
         if converter?.inputFormat != buffer.format {
             converter = AVAudioConverter(from: buffer.format, to: target)
             converter?.primeMethod = .none

@@ -19,9 +19,10 @@ The orb appears in the bottom right corner. You can also double-click **Orbs** i
 |---|---|
 | Show or hide the birds | Click the orb |
 | Choose who answers | Click a bird, or press **Talk** and start with its name: "Wren, help me write a thank you note" |
-| Say hello to a bird | Press **Talk**, say only its name, and press **Done** |
+| Say hello to a bird | Press **Talk** and say only its name |
 | Move things | Drag the orb, or drag any part of the panel. They move together |
-| Ask something | Click the orb, press **Talk**, and speak. Press **Done** to get an answer |
+| Ask something | Click the orb, press **Talk** once, and speak. The bird answers when you pause, then listens again |
+| Finish the chat | Say "thanks", or just say nothing |
 | Stop an answer, or the voice | Press **Stop** |
 | Turn the voices off or on | Click the bird icon at the top of your screen, then **Mute Voices** or **Unmute Voices** |
 | Use the menu | Click the small round bird icon at the top of your screen |
@@ -33,6 +34,7 @@ The menu has these choices:
 - **Move Orb** makes the orb follow your pointer. Click once to drop it.
 - **Back to Corner** returns it to the bottom right.
 - **Mute Voices** keeps the birds quiet. Answers still appear in the panel. Orbs remembers this choice.
+- **Hands-Free Chat** has a tick while the birds listen again by themselves. Without the tick, you press **Talk** and **Done** for each question. Orbs remembers this choice.
 - **Show Chats in Outrein** has a tick while your chats with the birds are kept in Outrein, under Recents. Click it to remove the tick, and new chats are never saved. Chats already in Outrein stay there until you delete them. Orbs remembers this choice, and the next question starts a new chat.
 - **Quit Orbs** closes the app.
 
@@ -43,6 +45,16 @@ The orb starts in the corner each time you open the app. Its glow is green at re
 Your Mac asks if Orbs may use the microphone. Click **Allow**. If you clicked Don't Allow by mistake, open System Settings, then Privacy & Security, then Microphone, and switch Orbs on.
 
 Your voice is turned into words on this Mac. The app uses Apple's on-device recognizer, which has no online mode. If your language isn't available on the Mac, Orbs tells you and doesn't listen. Hiding the panel turns the microphone off, and what you were saying is dropped.
+
+## Hands-free chat
+
+Open the panel, press **Talk** once, and then just talk:
+
+- When you pause for about a second and a half, the bird answers. You don't need to press **Done**, but you can.
+- When the bird has finished speaking, it listens again. You can start with another bird's name to switch.
+- To finish, say "thanks" or "that's all", or say nothing for about eight seconds. Hiding the panel or pressing **Stop** ends it straight away.
+
+The microphone is only ever on after you press **Talk** or after a bird has spoken to you, and only while the panel is open. The panel says when it is listening, and your Mac shows its orange microphone dot. Other people's voices, or a television, can be taken for yours, so turn **Hands-Free Chat** off in the menu when the room is noisy. If the voices are muted, the bird doesn't listen again.
 
 ## The birds
 
@@ -59,7 +71,7 @@ Hiding the panel stops the voice, and the answer stays in the panel.
 
 **If the wrong bird answers.** Short names are easy to mishear, and Rook is the hardest: your Mac may hear "Look" or "Well". Pause briefly after the name, or say "Hey Rook". The bird that was heard lights up while you talk. If your Mac keeps hearing the same wrong word, add that word to the bird's `soundsLike` list in `panel.html`. Clicking a bird always works.
 
-Orbs only listens after you press Talk. It doesn't wait for a name in the background.
+Orbs only listens after you press Talk or, in a hands-free chat, after a bird has answered you. It doesn't wait for a name in the background.
 
 ## How answers work
 
