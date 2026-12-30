@@ -85,12 +85,7 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
 
     // MARK: Loading panel.html
 
-    /// First choice: panel.html beside Orbs.app. If it is missing: the copy inside the app.
-    private var page: URL? {
-        let beside = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("panel.html")
-        if FileManager.default.fileExists(atPath: beside.path) { return beside }
-        return Bundle.main.url(forResource: "panel", withExtension: "html")
-    }
+    private var page: URL? { Look.url("panel.html") }
 
     private func version(of url: URL) -> Date? {
         try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date

@@ -8,6 +8,8 @@ final class Conversation {
 
     private(set) var state = State() { didSet { onChange(state) } }
     var onChange: (State) -> Void = { _ in }
+    /// Something is missing that the setup window can help with.
+    var onSetupNeeded: () -> Void = {}
 
     let listener = Listener()
     let outrein: Outrein
@@ -43,6 +45,7 @@ final class Conversation {
             self.state = State(mode: s.listening ? .listening : .idle, who: called ?? self.picked,
                                words: s.words.isEmpty ? old.words : s.words, answer: old.answer, note: s.note)
         }
+        listener.onSetupNeeded = { [weak self] in self?.onSetupNeeded() }
         listener.onHeard = { [weak self] words, others in self?.heard(words, or: others) }
         assistant.onText = { [weak self] text in
             self?.state.mode = .answering
@@ -59,6 +62,7 @@ final class Conversation {
             case .failure(let problem):
                 self.goesOn = false
                 self.end(with: Assistant.explain(problem))
+                if Assistant.needsSetup(problem) { self.onSetupNeeded() }
             }
         }
         speaker.onQuiet = { [weak self] in

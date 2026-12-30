@@ -1,15 +1,16 @@
 import AppKit
 
-/// The connection to Outrein, which answers the questions and makes the voice.
+/// The connection to what answers the questions and makes the voice: your Outrein if it is ready,
+/// or else the copy of Outrein's engine inside Orbs, with a model of its own.
 /// Orbs starts `outrein companion` and keeps it open. They swap one JSON message per line, so nothing
-/// goes over a network. When Orbs quits or crashes, the line closes and Outrein's side stops by itself.
+/// goes over a network. When Orbs quits or crashes, the line closes and the other side stops by itself.
 /// The messages are described in Outrein's docs/companion.md.
 @MainActor
 final class Outrein {
     typealias Message = [String: Any]
 
     enum Problem: Error {
-        case notInstalled, tooOld, orbsTooOld, closed(String)
+        case notSetUp, closed(String)
         case said(code: String, message: String)       // Outrein's own answer
     }
 
@@ -18,11 +19,20 @@ final class Outrein {
     /// Ending the connection after ten quiet minutes frees the memory it uses.
     static var patience: Double = 600
 
+    /// Where answers come from now. Known once the connection is open.
+    private(set) var isOwnEngine = false
+
     /// Outrein's program, wherever the app is kept. For testing, ORBS_OUTREIN can name another one.
     static var program: () -> URL? = {
-        if let other = ProcessInfo.processInfo.environment["ORBS_OUTREIN"] { return URL(fileURLWithPath: other) }
+        if let chosen { return chosen }
         return best(of: NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "com.outrein.app"))
             .flatMap(Bundle.init(url:))?.executableURL
+    }
+    private static let chosen = ProcessInfo.processInfo.environment["ORBS_OUTREIN"].map(URL.init(fileURLWithPath:))
+
+    /// Outrein sets up its folder, and welcomes you, the first time it opens. Orbs must not get there first.
+    private static var hasBeenOpened: Bool {
+        FileManager.default.fileExists(atPath: URL.applicationSupportDirectory.appendingPathComponent("com.outrein.app/outrein.db").path)
     }
 
     /// A Mac can hold several copies of Outrein, and macOS may name an old one first.
@@ -76,7 +86,7 @@ final class Outrein {
                 try? await Task.sleep(for: .seconds(seconds))
                 guard let self, self.waiting[id] != nil else { return }
                 self.stop(id)
-                self.finish(id, Problem.closed("Outrein took too long."))
+                self.finish(id, Problem.closed("It took too long."))
             }
         }
         return (id, news)
@@ -88,7 +98,7 @@ final class Outrein {
         write(["id": lastID, "type": "stop", "of": id])
     }
 
-    func close(_ why: String = "Outrein closed.") {
+    func close(_ why: String = "The engine stopped.") {
         opening = nil
         idle?.cancel()
         line?.close()
@@ -97,19 +107,43 @@ final class Outrein {
     }
 
     private func start() async throws {
-        guard let program = Self.program() else { throw Problem.notInstalled }
+        var trouble: Error = Problem.notSetUp
         // An Outrein without the command would open its window instead, so look before starting it.
-        guard await Self.knowsCompanion(program) else { throw Problem.tooOld }
+        if let program = Self.program(), await Self.knowsCompanion(program), Self.chosen != nil || Self.hasBeenOpened {
+            do {
+                try await connect(to: program, ["companion"])
+                isOwnEngine = false
+                if Self.chosen != nil { return }
+                if try await list()["model"] is String { return }
+            } catch { trouble = error }
+            leave()
+        }
+        guard let engine = Engine.program, Engine.isReady else { throw trouble }
+        try await connect(to: engine, ["--data-dir", Engine.folder.path, "companion"])
+        isOwnEngine = true
+    }
+
+    private func connect(to program: URL, _ arguments: [String]) async throws {
         let new = Line()
         new.onMessage = { [weak self, weak new] in if let self, self.line === new { self.received($0) } }
         new.onEnd = { [weak self, weak new] in if let self, self.line === new { self.close($0) } }
-        do { try new.open(program) } catch { throw Problem.closed("Outrein didn't start.") }
+        do { try new.open(program, arguments) } catch { throw Problem.closed("The engine didn't start.") }
         line = new
-        do {
-            for try await _ in send("hello", ["version": Self.version], within: 20).news {}
-        } catch let Problem.said(code, _) where code == "version" {
-            throw Problem.orbsTooOld
-        }
+        for try await _ in send("hello", ["version": Self.version], within: 20).news {}
+    }
+
+    /// Lets go of this connection to try another.
+    private func leave() {
+        let old = line
+        line = nil
+        old?.close()
+    }
+
+    /// The model that answers, and the voices.
+    func list() async throws -> Message {
+        var last: Message = [:]
+        for try await news in send("list", within: 30).news { last = news }
+        return last
     }
 
     private static func knowsCompanion(_ program: URL) async -> Bool {
@@ -162,11 +196,11 @@ private final class Line: @unchecked Sendable {
     var onEnd: @MainActor (String) -> Void = { _ in }
 
     private let run = Process(), to = Pipe(), from = Pipe()
-    private var unread = Data(), lastWords = "Outrein closed."
+    private var unread = Data(), lastWords = "The engine stopped."
 
-    func open(_ program: URL) throws {
+    func open(_ program: URL, _ arguments: [String]) throws {
         run.executableURL = program
-        run.arguments = ["companion"]
+        run.arguments = arguments
         run.standardInput = to
         run.standardOutput = from
         run.standardError = FileHandle.nullDevice

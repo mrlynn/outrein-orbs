@@ -16,6 +16,9 @@ final class Listener {
     /// The list holds other ways the start may have sounded, such as "Rook," for "Look,".
     var onHeard: (String, [String]) -> Void = { _, _ in }
 
+    /// The microphone or the speech files aren't ready, and the setup window can help.
+    var onSetupNeeded: () -> Void = {}
+
     private var engine: AVAudioEngine?       // exists only while the microphone is on
     private var deviceWatcher: Any?
     private var transcription: Transcription?
@@ -46,6 +49,8 @@ final class Listener {
                 stopMicrophone()
                 transcription = nil
                 status = Status(note: (error as? Problem)?.message ?? "Something went wrong: \(error.localizedDescription)")
+                if case .noPermission? = error as? Problem { onSetupNeeded() }
+                if case .notDownloaded? = error as? Problem { onSetupNeeded() }
             }
         }
     }
@@ -116,11 +121,12 @@ final class Listener {
     }
 
     enum Problem: Error {
-        case noPermission, noMicrophone, notOnThisMac
+        case noPermission, noMicrophone, notDownloaded, notOnThisMac
         var message: String {
             switch self {
             case .noPermission: "Orbs can't use the microphone yet. Turn it on in System Settings, Privacy & Security, Microphone."
             case .noMicrophone: "I can't find a microphone. Plug one in, then press Talk again."
+            case .notDownloaded: "Your Mac needs Apple's speech files before I can listen. Download them in Set Up Orbs."
             case .notOnThisMac: "On-device speech isn't available for your language on this Mac, so I won't listen. Nothing was sent anywhere."
             }
         }
@@ -159,6 +165,27 @@ struct Loudness {
     }
 }
 
+/// Apple's speech model for your language. macOS downloads it, keeps it, and shares it between apps.
+enum SpeechFiles {
+    /// Your language, if this Mac can recognize it by itself.
+    static var locale: Locale? {
+        get async {
+            guard SpeechTranscriber.isAvailable else { return nil }
+            return await SpeechTranscriber.supportedLocale(equivalentTo: .current)
+        }
+    }
+
+    static func areHere(for locale: Locale) async -> Bool {
+        await SpeechTranscriber.installedLocales.contains { $0.identifier(.bcp47) == locale.identifier(.bcp47) }
+    }
+
+    /// Asks macOS to fetch them from Apple. Only happens when you press the button in the setup window.
+    static func download(for locale: Locale) async throws {
+        let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        try await AssetInventory.assetInstallationRequest(supporting: [transcriber])?.downloadAndInstall()
+    }
+}
+
 /// One stretch of listening: sound goes in, words come out.
 @MainActor
 final class Transcription {
@@ -168,10 +195,8 @@ final class Transcription {
 
     init(onWords: @escaping (String, [String]) -> Void) async throws {
         // Only go ahead if the speech model is already on this Mac.
-        guard SpeechTranscriber.isAvailable,
-              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current),
-              await SpeechTranscriber.installedLocales.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) })
-        else { throw Listener.Problem.notOnThisMac }
+        guard let locale = await SpeechFiles.locale else { throw Listener.Problem.notOnThisMac }
+        guard await SpeechFiles.areHere(for: locale) else { throw Listener.Problem.notDownloaded }
 
         let transcriber = {
             let live = SpeechTranscriber.Preset.progressiveTranscription

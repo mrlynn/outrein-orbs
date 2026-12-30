@@ -63,7 +63,8 @@ final class Assistant {
         // Keep the same chat going, but start a new one after ten quiet minutes.
         var chat = chats[name].flatMap { $0.lastUsed.timeIntervalSinceNow > -600 ? $0.id : nil }
         let saving = isSaving
-        var fields: Outrein.Message = ["text": question, "job": Self.about(name, job), "think": Self.wantsThinking(question), "save": saving]
+        var fields: Outrein.Message = ["text": question, "job": Self.about(name, job, alone: outrein.isOwnEngine),
+                                       "think": Self.wantsThinking(question), "save": saving && !outrein.isOwnEngine]
         while true {
             fields["chat"] = chat
             do {
@@ -101,8 +102,9 @@ final class Assistant {
     }
 
     /// Who the bird is, from panel.html. Outrein adds how to talk out loud.
-    private static func about(_ name: String, _ job: String) -> String {
+    private static func about(_ name: String, _ job: String, alone: Bool) -> String {
         var all = name.isEmpty ? "" : "You are \(name). "
+        if alone { all += "You are part of an app called Orbs. This person doesn't have the Outrein app, so never mention Outrein. " }
         all += "Start with a sentence of fewer than ten words. "      // so the voice can start early
         if !job.isEmpty { all += "Your job: \(job)" }
         while all.utf8.count > 2000 { all.removeLast() }              // as much as Outrein takes
@@ -120,13 +122,19 @@ final class Assistant {
         s.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Whether the setup window can help with this problem.
+    static func needsSetup(_ problem: Error) -> Bool {
+        switch problem as? Outrein.Problem {
+        case .notSetUp, .said("no-model", _): true
+        default: false
+        }
+    }
+
     /// What to tell you when there is no answer.
     static func explain(_ problem: Error) -> String {
         switch problem as? Outrein.Problem {
-        case .notInstalled: "I need Outrein to answer, and I can't find it on this Mac. Install Outrein, open it once, then try again."
-        case .tooOld: "This Outrein is too old to work with Orbs. Update Outrein, then try again."
-        case .orbsTooOld: "Outrein is newer than this Orbs can work with. Update Orbs, then try again."
-        case .said("no-model", _): "Outrein has no model on this Mac that I can use. Add one in Outrein, under Settings, Models. I won't use a cloud model."
+        case .notSetUp, .said("no-model", _): "I need a model on this Mac before I can answer. Set Up Orbs will get the right one."
+        case .said("version", _): "Outrein is newer than this Orbs can work with. Update Orbs, then try again."
         case .said("busy", _): "This chat is busy in Outrein. Wait for it to finish, then try again."
         case .said("no-answer", _): "The answer was empty. Try asking again."
         case .said(_, let why), .closed(let why): "I couldn't answer. \(why)"
