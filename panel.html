@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbs panel</title>
+
+<!--
+  THIS ONE FILE IS THE WHOLE LOOK OF THE PANEL.
+  Change something below, save the file, and the open panel updates by itself.
+  You never need to rebuild the app for changes made here.
+  The drawings and the font are in the "art" folder next to this file.
+-->
+
+<style>
+  /* ============ 1. COLORS AND SIZES: change these ============
+     The first block is for light mode, the second for dark mode.
+     These are Outrein's own colors.                            */
+  :root {
+    --panel-width:   380px;
+    --panel-corners: 22px;                       /* how round the corners are */
+    --paper:         #f4f9f9;                    /* sea-glass paper */
+    --panel-tint:    rgba(250, 253, 252, 0.84);  /* last number: 0 = clear, 1 = solid */
+    --text:          #0f1d24;
+    --text-soft:     #4b5e63;
+    --line:          rgba(15, 40, 35, 0.14);
+    --accent:        #047a62;                    /* evergreen: the button */
+    --on-accent:     #ffffff;
+    --chosen:        rgba(4, 122, 98, 0.16);     /* behind the bird you picked */
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:       #0f1817;
+      --panel-tint:  rgba(18, 29, 28, 0.84);
+      --text:        #e4efec;
+      --text-soft:   #a9bdb8;
+      --line:        rgba(200, 235, 225, 0.16);
+      --accent:      #5cc4a6;
+      --on-accent:   #06201a;
+      --chosen:      rgba(92, 196, 166, 0.20);
+    }
+  }
+  /* =========================================================== */
+
+  @font-face {
+    font-family: "Source Serif 4";
+    src: url("art/source-serif-4.woff2") format("woff2");
+    font-weight: 200 900;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; overflow: hidden; }
+  body {
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color: var(--text);
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* The app measures this box and makes the glass exactly the same shape. */
+  #panel {
+    width: var(--panel-width);
+    padding: 14px 18px 18px;
+    background: var(--panel-tint);
+    border-radius: var(--panel-corners);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  /* ---- The birds ---- */
+  #faces { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0 -6px; }
+  .face { padding: 6px 2px 7px; border-radius: 14px; text-align: center; transition: background 0.2s, opacity 0.2s; }
+  .face:hover { background: var(--line); }
+  .face.chosen { background: var(--chosen); }
+  .face span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-soft); }
+  .face small { display: block; font-size: 11px; line-height: 1.3; color: var(--text-soft); }
+  .face small:empty { display: none; }
+  .face.chosen span { color: var(--text); }
+  .busy .face:not(.chosen) { opacity: 0.4; }
+  .busy .face:hover:not(.chosen) { background: none; }
+
+  /* Every drawing is one square of a 4 by 4 sheet. "a" and "b" are two poses of the same bird. */
+  .bird { display: block; width: 76px; height: 76px; margin: 0 auto; background-size: 400% 400%;
+          background-position: var(--a); transform-origin: 50% 88%; }
+  .listening .chosen .bird { animation: lean 2.4s ease-in-out infinite; }
+  .thinking  .chosen .bird { animation: glance 1.6s steps(1, end) infinite, ponder 3.2s ease-in-out infinite; }
+  .answering .chosen .bird { animation: chirp 0.9s steps(1, end) infinite, bob 0.9s ease-in-out infinite; }
+  @keyframes glance { 0%, 100% { background-position: var(--a); } 50% { background-position: var(--b); } }
+  @keyframes chirp  { 0%, 100% { background-position: var(--a); } 50% { background-position: var(--c); } }
+  @keyframes lean   { 42% { transform: rotate(3deg) scaleY(1.035); } 82% { transform: rotate(-1deg); } }
+  @keyframes ponder { 28% { transform: rotate(-2deg); } 70% { transform: rotate(2deg) scaleY(1.025); } }
+  @keyframes bob    { 40% { transform: translateY(-4%) scaleY(1.03); } 72% { transform: scale(1.02, 0.97); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* ---- The words ---- */
+  #talkbox { margin-top: 10px; padding-top: 13px; border-top: 1px solid var(--line); }
+  #title  { font: 500 23px/1.25 "Source Serif 4", "New York", Georgia, serif; letter-spacing: -0.01em; }
+  #words  { margin-top: 9px; max-height: 92px; overflow-y: auto; overflow-wrap: anywhere; }
+  #answer { margin-top: 7px; max-height: 250px; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+  /* Once a question has been asked, it becomes a small heading above its answer. */
+  .asked #words { font-size: 13px; font-weight: 600; color: var(--text-soft); }
+  .answered #title { display: none; }
+  .answered #words { margin-top: 0; }
+
+  #talk {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 40px; margin-top: 15px;
+    font-weight: 600; color: var(--on-accent); background: var(--accent); border-radius: 10px;
+  }
+  #talk:hover  { filter: brightness(1.07); }
+  #talk:active { transform: scale(0.99); }
+  #talk svg { width: 17px; height: 17px; }
+  #talk .stop, .busy #talk .mic { display: none; }
+  .busy #talk .stop { display: block; }
+  .thinking #talk, .answering #talk { color: var(--text); background: var(--chosen); }
+
+  #note { margin-top: 10px; font-size: 12px; line-height: 1.4; color: var(--text-soft); }
+  #words:empty, #answer:empty, #note:empty { display: none; }
+</style>
+</head>
+
+<body>
+<main id="panel" class="idle">
+  <section id="faces" aria-label="Choose who answers"></section>
+  <section id="talkbox">
+    <h1 id="title"></h1>
+    <p id="words" aria-live="polite"></p>
+    <p id="answer" aria-live="polite"></p>
+  </section>
+  <button id="talk">
+    <svg class="mic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18"/></svg>
+    <svg class="stop" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>
+    <span id="talk-label">Talk</span>
+  </button>
+  <p id="note" role="status"></p>
+</main>
+
+<script>
+  /* ============ 2. WHO IS IN THE PANEL: change these ==========
+     name:     shown under the bird. If Outrein has an assistant with this
+               name, that assistant answers. Pip is Outrein with no assistant.
+     drawing:  "perch", "book", "can", "nest", "lens", "chicks",
+               "binoculars", "box" or "gear"
+     ink:      two colors, for light mode and for dark mode
+     role:     one or two words shown under the name
+     job:      what this bird is for, in a sentence. The bird is told this
+     voice:    a natural voice. American: "Heart", "Bella", "Michael",
+               "Fenrir", "Puck". British: "Emma", "George", "Fable"
+     macVoice: the Mac's own voice, used if the natural one isn't available:
+               "Samantha", "Daniel", "Karen", "Moira", "Rishi" or "Tessa"
+     greeting: what this bird says when you pick it, or call its name
+     soundsLike: other words to accept when you call this bird, in case
+               your Mac mishears the name
+     Copy a line to add a bird. Delete a line to remove one.     */
+  const FACES = [
+    { name: "Pip",   drawing: "perch",      ink: ["#0b6650", "#a5dac6"], role: "Everyday help",
+      job: "Help with everyday questions, planning and deciding what to do next.",
+      voice: "Heart", macVoice: "Samantha", greeting: "Where should we pick up?", soundsLike: ["Pib", "Pit", "Pitt", "Pipp"] },
+    { name: "Wren",  drawing: "book",       ink: ["#2f4f86", "#a3c0ff"], role: "Writing",
+      job: "Help write and edit messages, notes and other text.",
+      voice: "Emma", macVoice: "Moira", greeting: "What are we writing?", soundsLike: ["Ren", "Renn"] },
+    { name: "Rook",  drawing: "lens",       ink: ["#7a3f86", "#e3a8f0"], role: "Checking",
+      job: "Look for problems in plans, ideas and code, starting with the most serious one.",
+      voice: "George", macVoice: "Daniel", greeting: "What should I look at?", soundsLike: ["Rooke", "Brook", "Brooke", "Rogue", "Ruk", "Rock", "Rob", "Look"] },
+    { name: "Scout", drawing: "binoculars", ink: ["#8a4432", "#f2a78f"], role: "Explaining",
+      job: "Explain how things work, and say clearly when you are not sure.",
+      voice: "Puck", macVoice: "Karen", greeting: "What do you want to find out?", soundsLike: ["Scott", "Scouts"] },
+  ];
+  /* ============================================================ */
+
+  // Where each drawing sits on its sheet: [file, column and row of pose a, pose b, pose c].
+  const DRAWINGS = {
+    perch:      ["pip",   [0, 0], [0, 1], [0, 2]],
+    book:       ["birds", [0, 0], [1, 0]],
+    can:        ["birds", [2, 0], [3, 0]],
+    nest:       ["birds", [0, 1], [1, 1]],
+    lens:       ["birds", [2, 1], [3, 1]],
+    chicks:     ["birds", [0, 2], [1, 2]],
+    binoculars: ["birds", [2, 2], [3, 2]],
+    box:        ["birds", [0, 3], [1, 3]],
+    gear:       ["birds", [2, 3], [3, 3]],
+  };
+  const spot = ([x, y]) => `${x * 100 / 3}% ${y * 100 / 3}%`;
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const faces = document.getElementById("faces");
+
+  // Prints an engraving in one ink: dark lines on paper by day, light lines on dark paper by night.
+  const inkFilter = (id, ink) => {
+    const [line, light] = dark.matches ? ["var(--paper)", ink[1]] : [ink[0], "var(--paper)"];
+    return `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feColorMatrix in="SourceGraphic" result="tone" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .38 .75 .16 0 -.26"/>
+        <feFlood style="flood-color:${light}" result="light"/>
+        <feComposite in="light" in2="tone" operator="in" result="detail"/>
+        <feFlood style="flood-color:${line}" result="line"/>
+        <feComposite in="detail" in2="line" operator="over" result="print"/>
+        <feComposite in="print" in2="SourceAlpha" operator="in"/>
+      </filter></svg>`;
+  };
+
+  function drawFaces() {
+    faces.innerHTML = FACES.map((f, i) => {
+      const [sheet, a, b, c = a] = DRAWINGS[f.drawing] || DRAWINGS.perch;
+      return `${inkFilter("ink" + i, f.ink)}
+        <button class="face" data-name="${f.name}">
+          <i class="bird" style="--a:${spot(a)};--b:${spot(b)};--c:${spot(c)};
+             background-image:url('art/${sheet}.png');filter:url('#ink${i}')"></i>
+          <span>${f.name}</span>
+          <small>${f.role || ""}</small>
+        </button>`;
+    }).join("");
+    faces.querySelectorAll(".face").forEach(b => b.onclick = () =>
+      webkit.messageHandlers.pick.postMessage(b.dataset.name));
+  }
+
+  // Pressing the button tells the app to start or stop, and who should answer.
+  document.getElementById("talk").onclick = () => webkit.messageHandlers.talk.postMessage(who().name);
+  const who = () => FACES.find(f => f.name === now.who) || FACES[0];
+
+  // The app calls this whenever there is something new to show.
+  // mode is "idle", "listening", "thinking" or "answering".
+  const LABELS = { idle: "Talk", listening: "Done", thinking: "Stop", answering: "Stop" };
+  let now = { mode: "idle", who: "", words: "", answer: "", note: "" };
+
+  window.showState = state => {
+    now = state;
+    const { mode, words, answer, note } = state, bird = who();
+    faces.querySelectorAll(".face").forEach(b => {
+      b.classList.toggle("chosen", b.dataset.name === bird.name);
+      b.setAttribute("aria-pressed", b.dataset.name === bird.name);
+    });
+    document.getElementById("panel").className = [mode, mode !== "idle" && "busy",
+      answer && "answered", (answer || mode === "thinking") && "asked"].filter(Boolean).join(" ");
+    document.getElementById("title").textContent =
+      mode === "listening" ? `${bird.name} is listening` :
+      mode === "thinking"  ? `${bird.name} is thinking` : bird.greeting;
+    document.getElementById("talk-label").textContent =
+      mode === "idle" && answer ? `Ask ${bird.name} a follow-up` : LABELS[mode];
+    document.getElementById("note").textContent = note;
+    fill("words", words);
+    fill("answer", answer);
+  };
+
+  function fill(id, text) {
+    const box = document.getElementById(id);
+    if (box.textContent === text) return;
+    box.textContent = text;
+    box.scrollTop = box.scrollHeight;     // keep the newest words in view
+  }
+
+  drawFaces();
+  webkit.messageHandlers.birds?.postMessage(FACES);    // tells the app everyone's voice and job
+  showState(now);
+  dark.addEventListener("change", () => { drawFaces(); showState(now); });
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+import AppKit
+
+/// The icon at the top of the screen, and its menu.
+final class MenuBar: NSObject, NSMenuDelegate {
+    var toggleFaces: () -> Void = {}
+    var toggleOrb: () -> Void = {}
+    var moveOrb: () -> Void = {}
+    var backToCorner: () -> Void = {}
+    var toggleVoices: () -> Void = {}
+    /// Asked each time the menu opens, so the words match what is on screen.
+    var facesAreShown: () -> Bool = { false }
+    var orbIsShown: () -> Bool = { true }
+    var isMuted: () -> Bool = { false }
+
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
+    private let orb = NSMenuItem(title: "Hide Orb", action: #selector(pickOrb), keyEquivalent: "")
+
+    private let voices = NSMenuItem(title: "Mute Voices", action: #selector(pickVoices), keyEquivalent: "")
+
+    override init() {
+        super.init()
+        item.button?.image = Self.icon()
+        item.button?.toolTip = "Orbs"
+
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.items = [
+            faces,
+            orb,
+            NSMenuItem(title: "Move Orb", action: #selector(pickMove), keyEquivalent: ""),
+            NSMenuItem(title: "Back to Corner", action: #selector(pickCorner), keyEquivalent: ""),
+            voices,
+            .separator(),
+            NSMenuItem(title: "Quit Orbs", action: #selector(pickQuit), keyEquivalent: "q"),
+        ]
+        menu.items.forEach { $0.target = self }
+        item.menu = menu
+    }
+
+    /// Outrein's pixel Pip cut out of a ball, so it isn't mistaken for Outrein's own menu bar bird.
+    private static func icon() -> NSImage {
+        let pip = Art.image("menubar.png")
+        let icon = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { box in
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: box).fill()
+            NSGraphicsContext.current?.imageInterpolation = .none     // keep the pixels crisp
+            pip?.draw(in: box.insetBy(dx: 1, dy: 1), from: .zero, operation: .destinationOut, fraction: 1)
+            return true
+        }
+        icon.isTemplate = true   // turns black or white to suit the menu bar
+        icon.accessibilityDescription = "Orbs"
+        return icon
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        faces.title = facesAreShown() ? "Hide Faces" : "Show Faces"
+        orb.title = orbIsShown() ? "Hide Orb" : "Show Orb"
+        voices.title = isMuted() ? "Unmute Voices" : "Mute Voices"
+    }
+
+    @objc private func pickFaces() { toggleFaces() }
+    @objc private func pickOrb() { toggleOrb() }
+    @objc private func pickMove() { moveOrb() }
+    @objc private func pickCorner() { backToCorner() }
+    @objc private func pickVoices() { toggleVoices() }
+    @objc private func pickQuit() { NSApp.terminate(nil) }
+}

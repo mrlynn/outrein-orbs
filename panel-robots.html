@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbs panel</title>
+
+<!--
+  THIS ONE FILE IS THE WHOLE LOOK OF THE PANEL.
+  Change something below, save the file, and the open panel updates by itself.
+  You never need to rebuild the app for changes made here.
+-->
+
+<style>
+  /* ============ 1. COLORS AND SIZES: change these ============ */
+  :root {
+    --panel-width:   372px;
+    --panel-corners: 26px;                    /* how round the corners are */
+    --panel-tint:    rgba(9, 24, 44, 0.60);   /* last number: 0 = clear, 1 = solid */
+    --text:          #f2fbff;
+    --text-soft:     #b9d3e2;
+    --bubble:        rgba(255, 255, 255, 0.10); /* behind the answer */
+    --accent:        #62e6ee;                 /* same family as the orb */
+    --metal:         #dfeaf1;                 /* robot ears, antennas and bolts */
+    --screen:        #10263c;                 /* the dark part behind robot eyes */
+  }
+  /* =========================================================== */
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; overflow: hidden; }
+  body {
+    font: 14px/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    color: var(--text);
+    -webkit-user-select: none;
+    cursor: default;
+  }
+
+  /* The app measures this box and makes the glass exactly the same shape. */
+  #panel {
+    width: var(--panel-width);
+    padding: 20px;
+    background: var(--panel-tint);
+    border-radius: var(--panel-corners);
+  }
+
+  #faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 12px; }
+  .face { text-align: center; }
+  .face svg { display: block; width: 100%; overflow: visible; }
+  .face span { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
+
+  #talk {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    width: 100%; margin-top: 18px; padding: 11px;
+    font: inherit; font-size: 15px; font-weight: 700;
+    color: var(--screen); background: var(--accent);
+    border: 0; border-radius: 14px;
+  }
+  #talk:hover  { filter: brightness(1.08); }
+  #talk:active { transform: scale(0.985); }
+  #talk:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  #talk i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+  #words  { margin-top: 14px; max-height: 92px; overflow-y: auto; font-size: 16px; overflow-wrap: anywhere; }
+  #answer { margin-top: 12px; max-height: 240px; overflow-y: auto; padding: 12px 14px; font-size: 15px;
+            overflow-wrap: anywhere; white-space: pre-wrap; background: var(--bubble); border-radius: 14px; }
+  .thinking #words, .answering #words, .answered #words { font-size: 14px; color: var(--text-soft); }
+  #note  { margin-top: 10px; font-size: 12.5px; color: var(--text-soft); }
+  #words:empty, #answer:empty, #note:empty { display: none; }
+
+  /* While busy, the button turns light and shows a square. */
+  .busy #talk { background: var(--text); }
+  .busy #talk i { border-radius: 2px; }
+
+  /* Listening: every robot leans in. Thinking and answering: one robot takes the question. */
+  .face { transition: opacity 0.25s, transform 0.25s; }
+  .listening .face { transform: translateY(-3px); }
+  .thinking .face:not(.chosen), .answering .face:not(.chosen) { opacity: 0.38; }
+  .thinking .chosen svg { animation: ponder 1.1s ease-in-out infinite alternate; }
+  .mouth { transform-box: fill-box; transform-origin: center; }
+  .answering .chosen .mouth { animation: chat 0.22s ease-in-out infinite alternate; }
+  @keyframes ponder { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+  @keyframes chat { from { transform: scaleY(0.6); } to { transform: scaleY(1.25); } }
+
+  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  .face:nth-child(2) .eyes { animation-delay: -1.3s; }
+  .face:nth-child(3) .eyes { animation-delay: -2.9s; }
+  .face:nth-child(4) .eyes { animation-delay: -4.1s; }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+
+<body>
+<main id="panel">
+  <section id="faces" aria-label="Robot faces"></section>
+  <button id="talk"><i></i><b id="talk-label">Talk</b></button>
+  <p id="words" aria-live="polite"></p>
+  <p id="answer" aria-live="polite"></p>
+  <p id="note" role="status"></p>
+</main>
+
+<script>
+  /* ============ 2. ROBOT FACES: change these ==================
+     color: any color
+     eyes:  "round", "wide", "sleepy" or "visor"
+     mouth: "smile", "grill", "open" or "flat"
+     top:   "antenna", "ears", "bolt" or "dish"
+     Copy a line to add a robot. Delete a line to remove one.     */
+  const FACES = [
+    { name: "Pip",   color: "#5fd4e6", eyes: "round",  mouth: "smile", top: "antenna" },
+    { name: "Rusty", color: "#ff9b71", eyes: "wide",   mouth: "grill", top: "bolt"    },
+    { name: "Moss",  color: "#8fd694", eyes: "sleepy", mouth: "flat",  top: "ears"    },
+    { name: "Vee",   color: "#f7cf5e", eyes: "visor",  mouth: "open",  top: "dish"    },
+  ];
+  /* ============================================================ */
+
+  // How each part is drawn, on a 100 by 100 grid.
+  const TOPS = {
+    antenna: `<path d="M50 24V11" stroke="var(--metal)" stroke-width="4"/><circle cx="50" cy="8" r="6" fill="var(--accent)"/>`,
+    ears:    `<circle cx="24" cy="21" r="11" fill="var(--metal)"/><circle cx="76" cy="21" r="11" fill="var(--metal)"/>`,
+    bolt:    `<path d="M40 24V16h20v8" fill="var(--metal)"/><rect x="34" y="8" width="32" height="9" rx="3" fill="var(--metal)"/>`,
+    dish:    `<path d="M50 24V16" stroke="var(--metal)" stroke-width="4"/><path d="M32 4a18 13 0 0 0 36 0z" fill="var(--metal)"/>`,
+  };
+  const EYES = {
+    round:  `<circle cx="36" cy="51" r="7" fill="#fff"/><circle cx="64" cy="51" r="7" fill="#fff"/>`,
+    wide:   `<circle cx="36" cy="51" r="9" fill="#fff"/><circle cx="64" cy="51" r="9" fill="#fff"/><circle cx="38" cy="51" r="4" fill="var(--screen)"/><circle cx="62" cy="51" r="4" fill="var(--screen)"/>`,
+    sleepy: `<path d="M28 50a8 7 0 0 0 16 0zM56 50a8 7 0 0 0 16 0z" fill="#fff"/>`,
+    visor:  `<rect x="27" y="46" width="46" height="10" rx="5" fill="var(--accent)"/><rect x="33" y="49" width="13" height="4" rx="2" fill="#fff"/>`,
+  };
+  const MOUTHS = {
+    smile: `<path d="M38 66q12 10 24 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+    grill: `<path d="M36 66h28M36 72h28M43 63v12M50 63v12M57 63v12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`,
+    open:  `<ellipse cx="50" cy="69" rx="8" ry="6" fill="#fff"/>`,
+    flat:  `<path d="M41 69h18" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+  };
+
+  document.getElementById("faces").innerHTML = FACES.map(f => `
+    <div class="face">
+      <svg viewBox="0 0 100 100" role="img" aria-label="${f.name} the robot">
+        ${TOPS[f.top] || ""}
+        <rect x="3" y="46" width="12" height="24" rx="5" fill="var(--metal)"/>
+        <rect x="85" y="46" width="12" height="24" rx="5" fill="var(--metal)"/>
+        <rect x="10" y="23" width="80" height="70" rx="22" fill="${f.color}"/>
+        <rect x="19" y="35" width="62" height="47" rx="15" fill="var(--screen)"/>
+        <g class="eyes">${EYES[f.eyes] || ""}</g>
+        <g class="mouth">${MOUTHS[f.mouth] || ""}</g>
+      </svg>
+      <span>${f.name}</span>
+    </div>`).join("");
+
+  // Pressing the button tells the app to start or stop listening.
+  document.getElementById("talk").onclick = () => webkit.messageHandlers.talk.postMessage("");
+
+  // The app calls this whenever there is something new to show.
+  // mode is "idle", "listening", "thinking" or "answering".
+  const LABELS = { idle: "Talk", listening: "Done", thinking: "Stop", answering: "Stop" };
+  let lastMode = "idle", chosen = -1;
+
+  window.showState = ({ mode, words, answer, note }) => {
+    const panel = document.getElementById("panel"), faces = document.querySelectorAll(".face");
+    if (mode === "thinking" && lastMode !== "thinking") chosen = (chosen + 1) % faces.length;   // next robot's turn
+    lastMode = mode;
+    faces.forEach((f, i) => f.classList.toggle("chosen", i === chosen));
+    panel.className = mode + (mode === "idle" ? "" : " busy") + (answer ? " answered" : "");
+    document.getElementById("talk-label").textContent = LABELS[mode];
+    document.getElementById("note").textContent = note;
+    fill("words", words);
+    fill("answer", answer);
+  };
+
+  function fill(id, text) {
+    const box = document.getElementById(id);
+    if (box.textContent === text) return;
+    box.textContent = text;
+    box.scrollTop = box.scrollHeight;     // keep the newest words in view
+  }
+</script>
+</body>
+</html>
