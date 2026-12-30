@@ -1,116 +1,112 @@
 import Foundation
 
-/// Answers questions with a chat model from Outrein, and streams back the reply.
-/// The model is a file on this Mac, and stays loaded between questions so answers start quickly.
+/// Asks Outrein a question for one of the birds, and passes on the answer as it is written.
+/// Outrein only uses a model on this Mac for this, and gives it no tools.
 @MainActor
 final class Assistant {
-    var onText: (String) -> Void = { _ in }          // the reply so far
-    var onEnd: (Problem?) -> Void = { _ in }         // nil means it went well
+    var onText: (String) -> Void = { _ in }              // the reply so far
+    var onEnd: (Result<Bool, Error>) -> Void = { _ in }  // true when the chat was saved in Outrein
 
-    enum Problem: Error {
-        case notInstalled, noLocalModel, slowStart, failed(String)
-        var message: String {
-            switch self {
-            case .notInstalled: "I couldn't find Outrein in your Applications folder, so I can't answer yet."
-            case .noLocalModel: "Outrein has no built-in model on this Mac that I can use. Add one in Outrein, under Settings, Models. I won't use a cloud model."
-            case .slowStart: "The model didn't load. Try asking again."
-            case .failed(let why): "I couldn't answer: \(why)"
+    /// Whether chats show up in Outrein. When they don't, they are never written to the disk.
+    /// Remembered the next time Orbs opens. The next question starts a new chat.
+    var isSaving = UserDefaults.standard.object(forKey: "saveChats") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(isSaving, forKey: "saveChats")
+            chats = [:]
+        }
+    }
+
+    private struct Chat { let id: String; let lastUsed: Date }
+    private let outrein: Outrein
+    private var chats: [String: Chat] = [:]              // one for each bird
+    private var strangers: Set<String> = []              // birds with no assistant of that name in Outrein
+    private var current: Task<Void, Never>?
+    private var request: Int?                            // what Outrein is answering now
+    private var turn = 0
+
+    init(_ outrein: Outrein) { self.outrein = outrein }
+
+    /// Called when you press Talk, so the model and the voice are loaded by the time you finish speaking.
+    func warmUp(for name: String, voice: Bool) {
+        strangers = []                                   // you may have added one since
+        Task {
+            try? await outrein.open()
+            try? await askingFor(name) { who in
+                for try await _ in self.outrein.send("warm", ["voice": voice].merging(who) { $1 }).news {}
             }
         }
     }
 
-    private typealias Message = [String: String]
-    private struct Chat { var messages: [Message]; var lastUsed: Date }
-
-    static var folder = URL.applicationSupportDirectory.appending(path: "com.outrein.app/llm/models")
-    private var chats: [String: Chat] = [:]          // one for each bird
-    private var current: Task<Void, Never>?
-    private var turn = 0
-
-    private let server = LocalServer(options: {
-        localModel().map { ["--model", $0.path, "--ctx-size", "16384", "--jinja"] }
-    }, firstWord: { server in
-        let hello = server.request("/v1/chat/completions", body([["role": "user", "content": "Hi"]], thinking: false, longest: 1))
-        return ((try? await server.web.data(for: hello))?.1 as? HTTPURLResponse)?.statusCode == 200
-    })
-
-    /// Called when you press Talk, so the model is loaded by the time you finish speaking.
-    func warmUp() { server.warmUp() }
-
     func ask(_ question: String, of name: String, job: String) {
         cancel()
-        let mine = turn
+        let mine = turn, before = current
         current = Task {
-            var problem: Problem?
-            do { try await answer(question, of: name, job: job, turn: mine) }
-            catch { problem = error as? Problem ?? .failed(error.localizedDescription) }
-            guard mine == turn else { return }       // cancelled, or replaced by a newer question
-            onEnd(problem)
+            await before?.value                          // a stopped answer still says which chat it was in
+            guard mine == turn else { return }
+            var end: Result<Bool, Error>
+            do { end = .success(try await answer(question, of: name, job: job, turn: mine)) } catch { end = .failure(error) }
+            guard mine == turn else { return }           // stopped, or replaced by a newer question
+            request = nil
+            onEnd(end)
         }
     }
 
     /// Stops the current answer, if there is one. The model stays loaded.
     func cancel() {
         turn += 1
-        current?.cancel()
-        current = nil
+        if let request { outrein.stop(request) }
+        request = nil
     }
 
-    func quit() {
-        cancel()
-        server.quit()
-    }
-
-    private func answer(_ question: String, of name: String, job: String, turn mine: Int) async throws {
-        guard LocalServer.isInstalled else { throw Problem.notInstalled }
-        guard Self.localModel() != nil else { throw Problem.noLocalModel }
-
+    private func answer(_ question: String, of name: String, job: String, turn mine: Int) async throws -> Bool {
+        try await outrein.open()
         // Keep the same chat going, but start a new one after ten quiet minutes.
-        var chat: Chat
-        if let old = chats[name], old.lastUsed.timeIntervalSinceNow > -600 { chat = old } else {
-            chat = Chat(messages: [["role": "system", "content": await Self.instructions(for: name, job: job)]], lastUsed: Date())
-        }
-        // Let go of the oldest questions in a long chat, but never of the instructions.
-        while chat.messages.count > 21 { chat.messages.removeSubrange(1...2) }
-        chat.messages.append(["role": "user", "content": question])
-
-        guard await server.ready(within: 60) else {
-            if Task.isCancelled { return }
-            throw Problem.slowStart
-        }
-        let thinking = Self.wantsThinking(question)
-        let request = server.request("/v1/chat/completions", Self.body(chat.messages, thinking: thinking, longest: thinking ? 4000 : 800))
-        var text = "", finished = false
-        do {
-            let (reply, status) = try await server.web.bytes(for: request)
-            guard (status as? HTTPURLResponse)?.statusCode == 200 else { throw Problem.failed("the model refused the question. Try asking again.") }
-            for try await line in reply.lines {
-                guard mine == turn else { return }
-                if line == "data: [DONE]" { finished = true; break }
-                guard line.hasPrefix("data: "),
-                      let item = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8)) as? [String: Any],
-                      let delta = (item["choices"] as? [[String: Any]])?.first?["delta"] as? [String: Any],
-                      let piece = delta["content"] as? String, !piece.isEmpty else { continue }
-                text += piece
-                onText(Self.plain(text))
+        var chat = chats[name].flatMap { $0.lastUsed.timeIntervalSinceNow > -600 ? $0.id : nil }
+        let saving = isSaving
+        var fields: Outrein.Message = ["text": question, "job": Self.about(name, job), "think": Self.wantsThinking(question), "save": saving]
+        while true {
+            fields["chat"] = chat
+            do {
+                return try await askingFor(name) { who in
+                    guard mine == self.turn else { return false }
+                    let (id, news) = self.outrein.send("ask", fields.merging(who) { $1 })
+                    self.request = id
+                    var text = "", saved = false
+                    for try await item in news {
+                        if let piece = item["text"] as? String, !piece.isEmpty, mine == self.turn {
+                            text += piece
+                            self.onText(Self.plain(text))
+                        }
+                        guard item["type"] as? String == "done" else { continue }
+                        saved = item["saved"] as? Bool ?? false
+                        // Unless you changed the switch meanwhile, the next question goes on from here.
+                        if let id = item["chat"] as? String, saving == self.isSaving { self.chats[name] = Chat(id: id, lastUsed: Date()) }
+                    }
+                    return saved
+                }
+            } catch Outrein.Problem.said(let code, _) where code == "no-chat" && chat != nil {
+                chat = nil                               // you deleted it in Outrein, so begin again
+                chats[name] = nil
             }
-        } catch {
-            if mine == turn { server.quit() }        // start afresh next time
-            throw error
         }
-        guard mine == turn else { return }
-        guard finished else { throw Problem.failed("it stopped early. Try asking again.") }
-        guard !Self.plain(text).isEmpty else { throw Problem.failed("the reply was empty. Try asking again.") }
-        chat.messages.append(["role": "assistant", "content": text])
-        chat.lastUsed = Date()
-        chats[name] = chat
     }
 
-    private static func body(_ messages: [Message], thinking: Bool, longest: Int) -> [String: Any] {
-        var body: [String: Any] = ["messages": messages, "stream": longest > 1, "max_tokens": longest, "cache_prompt": true,
-                                   "chat_template_kwargs": ["enable_thinking": thinking]]
-        if thinking { body["thinking_budget_tokens"] = 700 }     // at most about half a minute
-        return body
+    /// Asks the Outrein assistant with the bird's name. If there is none, plain Outrein does it.
+    private func askingFor<T>(_ name: String, _ work: (Outrein.Message) async throws -> T) async throws -> T {
+        guard !name.isEmpty, !strangers.contains(name) else { return try await work([:]) }
+        do { return try await work(["assistant": name]) } catch Outrein.Problem.said(let code, _) where code == "no-assistant" {
+            strangers.insert(name)
+            return try await work([:])
+        }
+    }
+
+    /// Who the bird is, from panel.html. Outrein adds how to talk out loud.
+    private static func about(_ name: String, _ job: String) -> String {
+        var all = name.isEmpty ? "" : "You are \(name). "
+        all += "Start with a sentence of fewer than ten words. "      // so the voice can start early
+        if !job.isEmpty { all += "Your job: \(job)" }
+        while all.utf8.count > 2000 { all.removeLast() }              // as much as Outrein takes
+        return all
     }
 
     /// Answers come straight away unless you ask for more thought: "Think hard about this."
@@ -119,43 +115,22 @@ final class Assistant {
                        options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    /// The largest chat model among Outrein's own that fits comfortably in memory.
-    static func localModel() -> URL? {
-        let roomy = Int(Double(ProcessInfo.processInfo.physicalMemory) * 0.4)
-        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey], options: .skipsHiddenFiles)
-        return (files?.allObjects as? [URL] ?? []).compactMap { file -> (URL, Int)? in
-            let name = file.lastPathComponent
-            guard file.pathExtension == "gguf",
-                  name.range(of: #"mmproj|embed|bge-|rerank|whisper|kokoro|tts|-of-\d{5}"#, options: [.regularExpression, .caseInsensitive]) == nil,
-                  let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0, size < roomy else { return nil }
-            return (file, size)
-        }.max { $0.1 < $1.1 }?.0
-    }
-
-    /// Who the bird is: its job in panel.html, and the instructions of the Outrein assistant with its name.
-    private static func instructions(for name: String, job: String) async -> String {
-        var all = name.isEmpty ? "" : "You are \(name). "
-        if !job.isEmpty { all += "Your job: \(job) " }
-        if let own = await outreinInstructions(named: name), !own.isEmpty { all += "\n\n\(own)\n\n" }
-        return all + "You can't look anything up, open files or use other apps here, so answer straight from what you know and don't point to sources. "
-            + "We are talking out loud, and your reply is read aloud. Start with a sentence of fewer than ten words. Reply in a few short sentences of plain text, with no lists or symbols."
-    }
-
-    private static func outreinInstructions(named name: String) async -> String? {
-        let run = Process(), output = Pipe()
-        run.executableURL = URL(fileURLWithPath: "/Applications/Outrein.app/Contents/MacOS/outrein")
-        run.arguments = ["list", "profiles"]
-        run.standardOutput = output
-        run.standardError = FileHandle.nullDevice
-        guard (try? run.run()) != nil else { return nil }
-        var data = Data()
-        do { for try await byte in output.fileHandleForReading.bytes { data.append(byte) } } catch { return nil }
-        let list = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["result"] as? [[String: Any]]
-        return list?.first { ($0["name"] as? String)?.caseInsensitiveCompare(name) == .orderedSame }?["systemPrompt"] as? String
-    }
-
     /// The panel shows plain text, so drop the stars some models use for bold.
     private static func plain(_ s: String) -> String {
         s.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// What to tell you when there is no answer.
+    static func explain(_ problem: Error) -> String {
+        switch problem as? Outrein.Problem {
+        case .notInstalled: "I need Outrein to answer, and I can't find it on this Mac. Install Outrein, open it once, then try again."
+        case .tooOld: "This Outrein is too old to work with Orbs. Update Outrein, then try again."
+        case .orbsTooOld: "Outrein is newer than this Orbs can work with. Update Orbs, then try again."
+        case .said("no-model", _): "Outrein has no model on this Mac that I can use. Add one in Outrein, under Settings, Models. I won't use a cloud model."
+        case .said("busy", _): "This chat is busy in Outrein. Wait for it to finish, then try again."
+        case .said("no-answer", _): "The answer was empty. Try asking again."
+        case .said(_, let why), .closed(let why): "I couldn't answer. \(why)"
+        case nil: "I couldn't answer. \(problem.localizedDescription)"
+        }
     }
 }

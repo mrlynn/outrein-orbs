@@ -16,22 +16,24 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     var volume: Float = 1
     var isTalking: Bool { !line.isEmpty }
     var isSounding: Bool { player?.isPlaying ?? synth.isSpeaking }
-    let natural = NaturalVoice()
+    private let natural: NaturalVoice
 
-    /// One piece of an answer, waiting for its turn. `sound` is made while earlier pieces play.
-    private struct Piece { let text: String; let sound: Task<Data?, Never> }
+    /// One piece of an answer, waiting for its turn. `sounds` are made while earlier pieces play.
+    private struct Piece { let text: String; let sounds: Task<[Data], Never> }
     private var line: [Piece] = []               // the first one is being said now
     private var turn = 0                         // changes on every stop, so late news is ignored
     private(set) var lastUsedNatural = false
 
     private let synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?           // what is playing now: this,
+    private var next: [Data] = []                // the rest of a sentence that came in parts
     private var macWords: AVSpeechUtterance?     // or this
     private var voice = "", backup = ""
     private var hushed = false       // quiet until the next answer
     private var said = 0             // how many letters of this answer were handed over
 
-    override init() {
+    init(_ natural: NaturalVoice) {
+        self.natural = natural
         super.init()
         synth.delegate = self
     }
@@ -51,9 +53,6 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         stop()
     }
 
-    /// Called when you press Talk, so the voice is loaded by the time there is an answer.
-    func warmUp() { if !isMuted { natural.warmUp() } }
-
     /// Takes the answer so far, and says each sentence as soon as it is complete.
     func follow(_ answer: String, finished: Bool) {
         guard !isMuted else { said = answer.count; return }     // unmuting starts at the next sentence
@@ -68,14 +67,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     private func say(_ words: String) {
         guard !isMuted, !hushed, words.contains(where: { $0.isLetter || $0.isNumber }) else { return }
-        let before = line.last?.sound, natural = natural
-        let kokoro = NaturalVoice.names[voice.lowercased()]
-        let sound = Task { () -> Data? in
-            guard let kokoro else { return nil }
+        let before = line.last?.sounds, natural = natural, voice = voice
+        let sounds = Task { () -> [Data] in
             _ = await before?.value              // one at a time, in order
-            return Task.isCancelled ? nil : await natural.sound(of: words, in: kokoro)
+            return Task.isCancelled ? [] : await natural.sounds(of: words, in: voice)
         }
-        line.append(Piece(text: words, sound: sound))
+        line.append(Piece(text: words, sounds: sounds))
         if line.count == 1 { playFirst() }
     }
 
@@ -83,16 +80,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         guard let piece = line.first else { return }
         let mine = turn
         Task {
-            let sound = await piece.sound.value
+            next = await piece.sounds.value
             guard mine == turn else { return }
-            if let sound, let new = try? AVAudioPlayer(data: sound) {
-                lastUsedNatural = true
-                macWords = nil
-                new.delegate = self
-                new.volume = volume
-                player = new
-                if new.play() { return }
-            }
+            if playNext() { return }
             lastUsedNatural = false
             player = nil
             let words = AVSpeechUtterance(string: piece.text)
@@ -103,7 +93,18 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         }
     }
 
+    private func playNext() -> Bool {
+        guard !next.isEmpty, let new = try? AVAudioPlayer(data: next.removeFirst()) else { return false }
+        lastUsedNatural = true
+        macWords = nil
+        new.delegate = self
+        new.volume = volume
+        player = new
+        return new.play()
+    }
+
     private func finishedFirst() {
+        if playNext() { return }
         guard !line.isEmpty else { return }
         line.removeFirst()
         if line.isEmpty { onQuiet() } else { playFirst() }
@@ -112,8 +113,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     func stop() {
         let wasTalking = isTalking
         turn += 1
-        line.forEach { $0.sound.cancel() }
+        line.forEach { $0.sounds.cancel() }
         line = []
+        next = []
         player?.stop()
         player = nil
         macWords = nil

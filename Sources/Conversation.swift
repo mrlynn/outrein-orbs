@@ -10,8 +10,9 @@ final class Conversation {
     var onChange: (State) -> Void = { _ in }
 
     let listener = Listener()
-    let assistant = Assistant()
-    let speaker = Speaker()
+    let outrein: Outrein
+    let assistant: Assistant
+    let speaker: Speaker
     /// Everyone in the panel, as listed in panel.html.
     var birds: [Bird] = []
 
@@ -19,6 +20,9 @@ final class Conversation {
     private(set) var ending: String?      // the last note, kept until the voice has finished
 
     init() {
+        outrein = Outrein()
+        assistant = Assistant(outrein)
+        speaker = Speaker(NaturalVoice(outrein))
         listener.onChange = { [weak self] s in
             guard let self else { return }
             let called = Roll.call(s.words, or: s.otherHearings, among: self.birds)?.bird.name
@@ -31,10 +35,14 @@ final class Conversation {
             self?.state.note = ""
             self?.speaker.follow(text, finished: false)
         }
-        assistant.onEnd = { [weak self] problem in
+        assistant.onEnd = { [weak self] result in
             guard let self else { return }
-            if problem == nil { self.speaker.follow(self.state.answer, finished: true) }
-            self.end(with: problem?.message ?? "Answered on this Mac by Outrein's model.")
+            switch result {
+            case .success(let saved):
+                self.speaker.follow(self.state.answer, finished: true)
+                self.end(with: saved ? "Answered on this Mac. The chat is in Outrein." : "Answered on this Mac. The chat isn't saved.")
+            case .failure(let problem): self.end(with: Assistant.explain(problem))
+            }
         }
         speaker.onQuiet = { [weak self] in
             guard let self, let note = self.ending else { return }
@@ -77,8 +85,7 @@ final class Conversation {
         switch state.mode {
         case .idle:
             listener.start()
-            speaker.warmUp()
-            assistant.warmUp()
+            assistant.warmUp(for: name, voice: !speaker.isMuted)
         case .listening: listener.stop()
         case .thinking, .answering:
             if ending != nil { speaker.stop(); return }     // the answer is complete, so only the voice stops

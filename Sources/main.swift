@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menuBar.isMuted = { [weak self] in self?.conversation.speaker.isMuted ?? false }
         menuBar.toggleVoices = { [weak self] in self?.conversation.speaker.isMuted.toggle() }
+        menuBar.isSaving = { [weak self] in self?.conversation.assistant.isSaving ?? true }
+        menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
         menuBar.moveOrb = { [weak self] in self?.showOrb(); self?.carry.start() }
         menuBar.backToCorner = { [weak self] in
             self?.carry.stop()
@@ -102,8 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         conversation.speaker.stop()
-        conversation.speaker.natural.quit()
-        conversation.assistant.quit()
+        conversation.outrein.close()
     }
 
     func togglePanel() {
