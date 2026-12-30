@@ -74,8 +74,9 @@ final class Listener {
             guard mine == attempt else { return }
             attempt += 1
             if discard { return }
-            if status.words.isEmpty {
-                status.note = ifSilent
+            // Silence is sometimes heard as a stray mark, such as an apostrophe.
+            if !status.words.contains(where: { $0.isLetter || $0.isNumber }) {
+                status = Status(note: ifSilent)
             } else {
                 onHeard(status.words, status.otherHearings)
             }
