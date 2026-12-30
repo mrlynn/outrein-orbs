@@ -33,6 +33,7 @@ The menu has these choices:
 - **Move Orb** makes the orb follow your pointer. Click once to drop it.
 - **Back to Corner** returns it to the bottom right.
 - **Mute Voices** keeps the birds quiet. Answers still appear in the panel. Orbs remembers this choice.
+- **Show Chats in Outrein** has a tick while your chats with the birds are kept in Outrein, under Recents. Click it to remove the tick, and new chats are never saved. Chats already in Outrein stay there until you delete them. Orbs remembers this choice, and the next question starts a new chat.
 - **Quit Orbs** closes the app.
 
 The orb starts in the corner each time you open the app. Its glow is green at rest and amber while an answer is on the way.
@@ -52,7 +53,7 @@ Your voice is turned into words on this Mac. The app uses Apple's on-device reco
 | Rook | Looking for problems in plans, ideas and code | George | Daniel |
 | Scout | Explaining how things work | Puck | Karen |
 
-The voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a small open model that runs on your Mac, so nothing you hear goes online. Outrein downloads it: in Outrein, open Settings, then General, and press **Get it** beside **Pip's natural voice**. It is already there on this Mac. If it's missing or fails, the birds use the Mac's own voices, which sound more robotic. Orbs uses about half a gigabyte of memory for the voice and frees it after ten quiet minutes.
+The voices are [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a small open model that runs on your Mac, so nothing you hear goes online. Outrein downloads it: in Outrein, open Settings, then General, and press **Get it** beside **Pip's natural voice**. If it's missing or fails, the birds use the Mac's own voices, which sound more robotic. The voice takes about half a gigabyte of memory, which is freed after ten quiet minutes.
 
 Hiding the panel stops the voice, and the answer stays in the panel.
 
@@ -62,16 +63,19 @@ Orbs only listens after you press Talk. It doesn't wait for a name in the backgr
 
 ## How answers work
 
-Orbs uses a chat model and a small program that come with Outrein, which must be in your Applications folder. Outrein itself doesn't have to be open.
+Orbs asks Outrein, and Outrein answers with a model on your Mac. Outrein has to be installed, but it doesn't have to be open.
 
-- **Each bird is an Outrein assistant.** Wren, Rook and Scout follow the instructions they have in Outrein, plus the job above. Pip is plain Outrein with a job. Each has their own chat. If Outrein has no assistant with a bird's name, plain Outrein answers.
-- **It stays on your Mac.** Orbs only uses model files that Outrein has downloaded to this Mac. It picks the largest one that fits comfortably in memory. If there isn't one, it says so and doesn't use the cloud.
+**You need an Outrein that has the companion connection.** Version 0.7.0 and older don't have it. If yours is too old, the bird tells you to update it.
+
+- **Each bird is an Outrein assistant.** Wren, Rook and Scout follow the instructions they have in Outrein, plus the job in `panel.html`. Pip is plain Outrein with a job. Each has their own chat. If Outrein has no assistant with a bird's name, plain Outrein answers.
+- **It stays on your Mac.** Outrein never uses a cloud model for Orbs, even if an assistant is set to one. If there is no model on this Mac, the bird says so.
+- **Outrein picks the model.** It uses the assistant's own, or else the one you last used in a chat, if it is on this Mac and small enough to be quick.
 - **It only talks.** It can't open files, search the web or use your other apps, so Scout can't look things up and Rook can't open your code from here.
 - **It remembers the chat.** You can ask follow-up questions. After ten quiet minutes, or when you reopen Orbs, it starts a new chat.
-- **Your questions are not saved.** Orbs remembers them only while it is open, and they no longer appear in Outrein's chat list. Outrein's own memory isn't used either.
-- **Answers start quickly.** In testing the bird began speaking about 1 to 3 seconds after the question, or about 4 seconds if the model still had to load. Pressing Talk starts loading it, so it is usually ready by the time you finish speaking.
+- **Your chats appear in Outrein,** unless you turn off **Show Chats in Outrein** in the menu. The line under each answer says which it was. Outrein's own memory isn't used either way.
+- **Answers start quickly.** In testing the bird began speaking about 1 to 3 seconds after the question. Pressing Talk starts loading the model, which takes about 2 seconds, or up to about 20 the first time after your Mac starts.
 - **Ask for more thought when you need it.** To be quick, the birds answer without thinking first, so they can slip on tricky questions. Say "think hard about this" and the bird takes up to about half a minute before it answers.
-- **It uses memory.** The model takes about 8 GB while loaded. After ten quiet minutes it lets go of that, and it takes about a second to come back.
+- **It uses memory.** The model takes about 8 GB while loaded. After ten quiet minutes Orbs closes the connection, which frees all of it. If Outrein is open and using the same model, it is in memory twice.
 
 ## Change the colors, faces, voices and jobs
 
@@ -97,6 +101,12 @@ You only need this after changing a file in `Sources`. It takes a few seconds, t
 ~/code/orbs/build.sh
 ```
 
+To try Orbs with another copy of Outrein, such as one you built yourself, quit Orbs and start it with that copy's program:
+
+```bash
+ORBS_OUTREIN=~/path/to/outrein ~/code/orbs/Orbs.app/Contents/MacOS/Orbs
+```
+
 ## How it was built, one piece at a time
 
 1. **The orb.** A Mac window is normally a box with a title bar. This one has no box, a clear background, and a setting that keeps it above other windows. Pip's portrait is painted on it, shaded to look like a glass ball. *Files: `OrbView.swift`, `OrbController.swift`*
@@ -104,8 +114,8 @@ You only need this after changing a file in `Sources`. It takes a few seconds, t
 3. **Dragging.** If the pointer moves more than a few dots while pressed, it is a drag. Otherwise it is a click. *File: `Windows.swift`*
 4. **The menu bar icon.** Each menu choice calls the same code as clicking or dragging. *Files: `MenuBar.swift`, `CarryMode.swift`*
 5. **The Talk button.** The page tells the app the button was pressed. The app passes microphone sound to the recognizer and sends the words back to the page. *File: `Listener.swift`*
-6. **The answers.** When you press Done, the app gives your words to a model that is already loaded, and shows the reply as it arrives. *Files: `Assistant.swift`, `LocalServer.swift`, `Conversation.swift`*
+6. **The answers.** When you press Done, the app sends your words to Outrein and shows the reply as it arrives. The two swap short messages through a private line that closes when either one stops. *Files: `Outrein.swift`, `Assistant.swift`, `Conversation.swift`*
 7. **Voices, jobs and names.** The page tells the app each bird's voice, job and name. The app reads out each sentence as soon as it is complete, and checks whether your first word was a bird's name. *Files: `Speaker.swift`, `Birds.swift`*
-8. **Natural voices.** The same small program turns each sentence into sound, and the app plays the sounds in order. While one sentence plays, the next is being made. The voice runs on the main processor, so it doesn't slow down the chat model on the graphics chip. *File: `NaturalVoice.swift`*
+8. **Natural voices.** Outrein turns each sentence into sound, and the app plays the sounds in order. While one sentence plays, the next is being made. The voice runs on the main processor, so it doesn't slow down the chat model on the graphics chip. *File: `NaturalVoice.swift`*
 
 `main.swift` connects the pieces, `Info.plist` tells the Mac the app's name and why it wants the microphone, and `build.sh` turns it all into an app.
