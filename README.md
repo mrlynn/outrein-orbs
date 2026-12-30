@@ -1,20 +1,20 @@
-# Orbs
+# Outrein Orbs
 
-A glowing orb that floats over your other windows. Click it to meet Outrein's birds, press Talk, and ask a question. A model that runs on your Mac answers, and the bird reads the answer out loud. It works by itself, and uses [Outrein](https://github.com/mrlynn/outrein) when you have it.
+A glowing orb that floats over your other windows. Click it to meet Outrein's birds, press Talk, and ask a question. A model that runs on your Mac answers, and the bird reads the answer out loud. It works by itself, and uses [Outrein](https://github.com/mrlynn/outrein) when you have it. In the app and in this guide it's called Orbs for short.
 
 ## Install it
 
 You need a Mac with Apple silicon (M1 or newer), macOS 26, and 8 to 12 GB of free disk space. 16 GB of memory or more is best.
 
-1. Open `Orbs.dmg` and drag **Orbs** to **Applications**.
-2. Open **Orbs**. The orb appears in the bottom right corner, and a setup window opens if something is missing.
+1. Open `Outrein-Orbs.dmg` and drag **Outrein Orbs** to **Applications**.
+2. Open **Outrein Orbs**. The orb appears in the bottom right corner, and a setup window opens if something is missing.
 3. Press the button on each line that has one. A tick appears when it's done:
 
 | Line | What happens |
 |---|---|
 | Answers and voices | If Outrein is ready, Orbs uses it. If not, Orbs suggests one model for your Mac and downloads it with the voices |
 | Speech recognition | Most Macs have this already. If not, your Mac downloads it from Apple |
-| Microphone | Your Mac asks if Orbs may use it |
+| Microphone | Your Mac asks if Outrein Orbs may use it |
 
 You can pause the download, close the window, or quit. It goes on from where it stopped. **Set Up Orbs…** in the menu opens the window again.
 
@@ -43,13 +43,14 @@ The menu has these choices:
 - **Show Chats in Outrein** has a tick while your chats with the birds are kept in Outrein, under Recents. Click it to remove the tick, and new chats are never saved. Chats already in Outrein stay there until you delete them. Orbs remembers this choice, and the next question starts a new chat. It's only in the menu while Outrein is answering.
 - **Change Colors and Birds…** shows the file to edit. See below.
 - **Set Up Orbs…** shows what is ready and what is missing.
+- **About Outrein Orbs** shows the version you have.
 - **Quit Orbs** closes the app.
 
 The orb starts in the corner each time you open the app. Its glow is green at rest and amber while an answer is on the way.
 
 ## The first time you press Talk
 
-Your Mac asks if Orbs may use the microphone. Click **Allow**. If you clicked Don't Allow by mistake, open System Settings, then Privacy & Security, then Microphone, and switch Orbs on.
+Your Mac asks if Outrein Orbs may use the microphone. Click **Allow**. If you clicked Don't Allow by mistake, open System Settings, then Privacy & Security, then Microphone, and switch Outrein Orbs on.
 
 Your voice is turned into words on this Mac. The app uses Apple's on-device recognizer, which has no online mode. If your language isn't available on the Mac, Orbs tells you and doesn't listen. Hiding the panel turns the microphone off, and what you were saying is dropped.
 
@@ -92,7 +93,7 @@ Orbs looks for something to answer each time it wakes up:
 | Less than 32 GB of memory | Qwen3.5 4B | 3.0 GB | About 5 GB |
 | 32 GB or more | Gemma 4 12B, which writes better | 7.2 GB | About 10 GB |
 
-Orbs picks the smaller one if the disk is short of space. The files are in `~/Library/Application Support/Orbs/engine`. Delete that folder to free the space. Without Outrein, chats are never saved.
+Orbs picks the smaller one if the disk is short of space. The files are in `~/Library/Application Support/Outrein Orbs/engine`. Delete that folder to free the space. Without Outrein, chats are never saved.
 
 - **It stays on your Mac.** Neither way ever uses a cloud model. The only downloads are the ones in the setup window.
 - **It only talks.** It can't open files, search the web or use your other apps, so Scout can't look things up and Rook can't open your code from here.
@@ -109,7 +110,7 @@ Orbs picks the smaller one if the disk is short of space. The files are in `~/Li
 2. Find **1. COLORS AND SIZES** or **2. WHO IS IN THE PANEL** and change a value. For example, change `binoculars` to `can` to give Scout a watering can. Colors come in pairs, for light mode and dark mode. Each bird's `voice` and `job` are here too, with a list of the voices you can choose. A changed job is used from that bird's next new chat.
 3. Save with Command and S. If the panel is open, it changes within a second.
 
-This is your own copy, in `~/Library/Application Support/Orbs`, so updating Orbs leaves it alone. Delete it to go back to the original look. If you build Orbs yourself, the `panel.html` beside `Orbs.app` is used instead. The `art` folder holds the drawings and the title font, copied from Outrein. The orb's picture is `art/orb.png`; its glow is set in `Sources/OrbView.swift`, which does need a rebuild.
+This is your own copy, in `~/Library/Application Support/Outrein Orbs`, so updating Orbs leaves it alone. Delete it to go back to the original look. If you build Orbs yourself, the `panel.html` beside `Outrein Orbs.app` is used instead. The `art` folder holds the drawings and the title font, copied from Outrein. The orb's picture is `art/orb.png`; its glow is set in `Sources/OrbView.swift`, which does need a rebuild.
 
 The earlier robot look is saved as `panel-robots.html`.
 
@@ -121,12 +122,12 @@ You need Xcode's command line tools. This takes a few seconds, then restarts the
 ~/code/orbs/build.sh
 ```
 
-To make the installer for other people, run `release.sh`. It signs `dist/Orbs.dmg` and has Apple check it, and it never publishes anything. The top of the file says what to set up first.
+To make the installer for other people, run `release.sh`. It signs `dist/Outrein-Orbs.dmg` and has Apple check it, and it never publishes anything. The top of the file says what to set up first. The words for the download page are in `release-notes.md`.
 
 To try Orbs with another copy of Outrein, such as one you built yourself, quit Orbs and start it with that copy's program:
 
 ```bash
-ORBS_OUTREIN=~/path/to/outrein ~/code/orbs/Orbs.app/Contents/MacOS/Orbs
+ORBS_OUTREIN=~/path/to/outrein "$HOME/code/orbs/Outrein Orbs.app/Contents/MacOS/Outrein Orbs"
 ```
 
 ## How it was built, one piece at a time

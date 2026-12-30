@@ -30,7 +30,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     override init() {
         super.init()
         item.button?.image = Self.icon()
-        item.button?.toolTip = "Orbs"
+        item.button?.toolTip = "Outrein Orbs"
 
         let menu = NSMenu()
         menu.delegate = self
@@ -46,6 +46,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             NSMenuItem(title: "Change Colors and Birds…", action: #selector(pickLook), keyEquivalent: ""),
             NSMenuItem(title: "Set Up Orbs…", action: #selector(pickSetUp), keyEquivalent: ""),
             .separator(),
+            NSMenuItem(title: "About Outrein Orbs", action: #selector(pickAbout), keyEquivalent: ""),
             NSMenuItem(title: "Quit Orbs", action: #selector(pickQuit), keyEquivalent: "q"),
         ]
         menu.items.forEach { $0.target = self }
@@ -63,8 +64,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
             return true
         }
         icon.isTemplate = true   // turns black or white to suit the menu bar
-        icon.accessibilityDescription = "Orbs"
+        icon.accessibilityDescription = "Outrein Orbs"
         return icon
+    }
+
+    @objc private func pickAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

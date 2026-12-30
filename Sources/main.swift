@@ -152,11 +152,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// Before 0.1.0, Orbs had another id. Keep what you chose there.
+// Before 0.1.0, Orbs had another id, and then another folder. Keep what is there.
 if let old = UserDefaults(suiteName: "local.orbs.app") {
     for key in ["muted", "saveChats", "handsFree"] where UserDefaults.standard.object(forKey: key) == nil {
         if let value = old.object(forKey: key) { UserDefaults.standard.set(value, forKey: key) }
     }
+}
+
+let oldFolder = URL.applicationSupportDirectory.appendingPathComponent("Orbs")
+if FileManager.default.fileExists(atPath: oldFolder.path), !FileManager.default.fileExists(atPath: Look.yours.path) {
+    try? FileManager.default.moveItem(at: oldFolder, to: Look.yours)
 }
 
 signal(SIGPIPE, SIG_IGN)   // if Outrein quits mid-question, Orbs carries on
