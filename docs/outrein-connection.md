@@ -1,6 +1,6 @@
 # Plan: a supported connection between Orbs and Outrein
 
-Status: draft for Michael to decide on. Nothing here is built. It describes Orbs as of 30 December 2026 and Outrein's `main` branch at 0.7.0.
+Status: decided on 30 December 2026. The first piece, asking questions, is being built in Outrein. This describes Orbs as of 30 December 2026 and Outrein's `main` branch at 0.7.0.
 
 ## In short
 
@@ -37,7 +37,7 @@ Orbs sends:
 | Message | Meaning |
 | --- | --- |
 | `hello` | The version of this connection that Orbs speaks |
-| `list` | Which assistants and voices are there, and is a local model ready? |
+| `list` | Which assistants are there, and which local model would answer? (Voices join with `say`.) |
 | `warm` | Load the model and the voice, because someone started talking |
 | `ask` | A question for one assistant, with the bird's job, and whether to think first |
 | `say` | Turn this sentence into sound |
@@ -62,7 +62,7 @@ Within version 1, messages may gain fields but never lose or change them. If the
 - **Only models on this Mac.** The command never uses a cloud model, even if an assistant is set to one. Orbs has no way to ask for one.
 - **Talk only.** No files, tools, web or connected apps, and no approvals. A spoken "yes" can't approve anything, as in Talk with Pip.
 - **No microphone.** Orbs listens with Apple's on-device recognizer and sends only the words.
-- **Nothing saved unless chosen.** See the first decision below.
+- **Saving is up to you.** Chats with the birds show up in Outrein. A switch in Orbs turns that off, and then a chat never touches the disk.
 
 ## Sharing one model
 
@@ -97,8 +97,8 @@ Each row is one pull request or a few small ones. Orbs keeps working as it does 
 - **Smaller Macs need testing.** Orbs has only run with 48 GB of memory. On less, it would pick a smaller model, and in one quick test Qwen3.5 4B got a simple puzzle wrong.
 - **English voices only.** Kokoro in Outrein speaks English. Other languages would use the Mac's voices.
 
-## Decisions for Michael
+## What Michael decided
 
-1. **Should chats with the birds appear in Outrein?** I suggest a switch in Orbs, off to start with. It would bring back what was lost when answers got faster.
-2. **Which release should carry the command?** I suggest the one after the next. The next one brings the natural voice, which Orbs needs anyway.
-3. **What makes Orbs different from Talk with Pip?** I suggest: Orbs floats over any app and has several birds you call by name. Longer work and anything that needs a yes stays in Outrein.
+1. **Chats with the birds appear in Outrein.** Orbs gets a switch to turn that off.
+2. **The command ships in the release after the next one.** The next one brings the natural voice, which Orbs needs anyway.
+3. **Orbs is the quick helper.** You talk to it over any app, for things that take under a minute and need only talking. Talk with Pip is for longer conversations inside Outrein, and for anything that needs your files, your apps or your yes. Birds that discuss an idea together may come later.
