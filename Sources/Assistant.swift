@@ -104,7 +104,11 @@ final class Assistant {
     /// Who the bird is, from panel.html. Outrein adds how to talk out loud.
     private static func about(_ name: String, _ job: String, alone: Bool) -> String {
         var all = name.isEmpty ? "" : "You are \(name). "
-        if alone { all += "You are part of an app called Orbs. This person doesn't have the Outrein app, so never mention Outrein. " }
+        if alone {
+            // Outrein's engine tells its models to send people to Outrein, and a small model overdoes it.
+            all += "You are in an app called Orbs. This person doesn't have the Outrein app, so never mention Outrein. "
+            all += "When they want something written or fixed, write the finished text yourself, in your answer. If you can't do something, just say so. "
+        }
         all += "Start with a sentence of fewer than ten words. "      // so the voice can start early
         if !job.isEmpty { all += "Your job: \(job)" }
         while all.utf8.count > 2000 { all.removeLast() }              // as much as Outrein takes
