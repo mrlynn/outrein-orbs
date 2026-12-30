@@ -124,7 +124,7 @@ final class Listener {
         case noPermission, noMicrophone, notDownloaded, notOnThisMac
         var message: String {
             switch self {
-            case .noPermission: "Orbs can't use the microphone yet. Turn it on in System Settings, Privacy & Security, Microphone."
+            case .noPermission: "Outrein Orbs can't use the microphone yet. Turn it on in System Settings, Privacy & Security, Microphone."
             case .noMicrophone: "I can't find a microphone. Plug one in, then press Talk again."
             case .notDownloaded: "Your Mac needs Apple's speech files before I can listen. Download them in Set Up Orbs."
             case .notOnThisMac: "On-device speech isn't available for your language on this Mac, so I won't listen. Nothing was sent anywhere."

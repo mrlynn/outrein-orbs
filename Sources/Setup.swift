@@ -37,7 +37,7 @@ final class Setup: ObservableObject {
         status[.microphone] = switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: .ready("Only on after you press Talk, and while you chat.")
         case .notDetermined: .missing("Your Mac will ask you. It's only on after you press Talk, and while you chat.", button: "Allow…")
-        default: .missing("Switch Orbs on under Privacy & Security, Microphone.", button: "Open Settings")
+        default: .missing("Switch Outrein Orbs on under Privacy & Security, Microphone.", button: "Open Settings")
         }
 
         if !isWorking(.speech) {
@@ -73,7 +73,7 @@ final class Setup: ObservableObject {
     /// Suggests one model, the one that suits this Mac.
     private func offer(_ problem: Error) -> Status {
         guard Engine.program != nil else {
-            return .missing("This copy of Orbs was built without its own engine, so it needs the free Outrein app and a model in it.", button: "Get Outrein")
+            return .missing("This copy of Outrein Orbs was built without its own engine, so it needs the free Outrein app and a model in it.", button: "Get Outrein")
         }
         guard !Engine.isReady else { return .missing(Assistant.explain(problem), button: "Try Again") }
         let model = Engine.suggestion(), size = Engine.missing(for: model).reduce(0) { $0 + $1.bytes }
@@ -150,7 +150,10 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private var checks: Task<Void, Never>?
 
-    init(_ outrein: Outrein) { setup = Setup(outrein) }
+    init(_ outrein: Outrein) {
+        setup = Setup(outrein)
+        Art.titleFont
+    }
 
     /// Once everything has been there, Orbs doesn't look again unless something goes wrong.
     func showIfNeeded() {
@@ -164,7 +167,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     func show() {
         if window == nil {
             let new = NSWindow(contentViewController: NSHostingController(rootView: SetupView(setup: setup) { [weak self] in self?.window?.close() }))
-            new.title = "Set Up Orbs"
+            new.title = "Set Up Outrein Orbs"
             new.styleMask = [.titled, .closable]
             new.isReleasedWhenClosed = false
             new.delegate = self
@@ -203,9 +206,9 @@ struct SetupView: View {
                     Image(nsImage: pip).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle()).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(setup.isReady ? "Orbs is ready" : "Let's get Orbs talking").font(.title2.weight(.semibold))
+                    Text(setup.isReady ? "Outrein Orbs is ready" : "Welcome to Outrein Orbs").font(.custom("Source Serif 4", size: 23).weight(.medium))
                     Text(setup.isReady ? "Click the orb in the corner of your screen, press Talk, and ask something."
-                                       : "Everything runs on this Mac. Each line gets a tick when it's done.")
+                                       : "It works by itself, and with Outrein if you have it. Everything runs on this Mac.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -217,11 +220,13 @@ struct SetupView: View {
             }
             HStack {
                 Spacer()
-                Button(setup.isReady ? "Done" : "Later", action: close).keyboardShortcut(.defaultAction)
+                Button(setup.isReady ? "Done" : "Later", action: close).keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)
         .frame(width: 480)
+        .background(Color.paper)
+        .tint(.evergreen)
     }
 
     @ViewBuilder private func row(_ step: Setup.Step) -> some View {
@@ -229,7 +234,7 @@ struct SetupView: View {
         let isDone = if case .ready = status { true } else { false }
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isDone ? AnyShapeStyle(Color(red: 0.05, green: 0.52, blue: 0.4)) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isDone ? AnyShapeStyle(Color.evergreen) : AnyShapeStyle(.tertiary))
                 .accessibilityLabel(isDone ? "Done" : "Not done")
             VStack(alignment: .leading, spacing: 3) {
                 Text(names[step] ?? "").fontWeight(.medium)
@@ -242,12 +247,25 @@ struct SetupView: View {
                 }
             }
             Spacer(minLength: 8)
-            if case .missing(_, let button) = status, !button.isEmpty { Button(button) { setup.help(with: step) } }
+            if case .missing(_, let button) = status, !button.isEmpty { Button(button) { setup.help(with: step) }.buttonStyle(.borderedProminent) }
             if case .working = status, step == .answers { Button("Pause") { setup.pause() } }
         }
     }
 
     private func note(_ text: String) -> some View {
         Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The colors from panel.html, for light mode and dark mode.
+extension Color {
+    static let paper = pair(0xf4f9f9, 0x0f1817)
+    static let evergreen = pair(0x047a62, 0x2f8f74)
+
+    private static func pair(_ light: Int, _ dark: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { look in
+            let hex = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
     }
 }

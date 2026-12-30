@@ -102,9 +102,9 @@ final class OrbView: NSView {
 /// The files that decide how Orbs looks: panel.html and the pictures in "art".
 enum Look {
     /// Your own copies, which an update of Orbs leaves alone.
-    static let yours = URL.applicationSupportDirectory.appendingPathComponent("Orbs")
+    static let yours = URL.applicationSupportDirectory.appendingPathComponent("Outrein Orbs")
 
-    /// First choice: beside Orbs.app, which is handy when you build it yourself. Then your own copy.
+    /// First choice: beside the app, which is handy when you build it yourself. Then your own copy.
     /// Then the one inside the app.
     static func url(_ name: String) -> URL? {
         [Bundle.main.bundleURL.deletingLastPathComponent(), yours, Bundle.main.resourceURL]
@@ -128,4 +128,11 @@ enum Look {
 
 enum Art {
     static func image(_ name: String) -> NSImage? { Look.url("art/\(name)").flatMap { NSImage(contentsOf: $0) } }
+}
+
+extension Art {
+    /// Lets the app's own windows use Outrein's title font. Without it they use the Mac's.
+    static let titleFont: Void = {
+        if let font = Look.url("art/source-serif-4.woff2") { CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil) }
+    }()
 }
