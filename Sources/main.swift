@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menuBar.isMuted = { [weak self] in self?.conversation.speaker.isMuted ?? false }
         menuBar.toggleVoices = { [weak self] in self?.conversation.speaker.isMuted.toggle() }
+        menuBar.isHandsFree = { [weak self] in self?.conversation.isHandsFree ?? false }
+        menuBar.toggleHandsFree = { [weak self] in self?.conversation.isHandsFree.toggle() }
         menuBar.isSaving = { [weak self] in self?.conversation.assistant.isSaving ?? true }
         menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
         menuBar.moveOrb = { [weak self] in self?.showOrb(); self?.carry.start() }

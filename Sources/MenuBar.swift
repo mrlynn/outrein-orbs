@@ -8,17 +8,20 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var backToCorner: () -> Void = {}
     var toggleVoices: () -> Void = {}
     var toggleSaving: () -> Void = {}
+    var toggleHandsFree: () -> Void = {}
     /// Asked each time the menu opens, so the words match what is on screen.
     var facesAreShown: () -> Bool = { false }
     var orbIsShown: () -> Bool = { true }
     var isMuted: () -> Bool = { false }
     var isSaving: () -> Bool = { true }
+    var isHandsFree: () -> Bool = { false }
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
     private let orb = NSMenuItem(title: "Hide Orb", action: #selector(pickOrb), keyEquivalent: "")
 
     private let voices = NSMenuItem(title: "Mute Voices", action: #selector(pickVoices), keyEquivalent: "")
+    private let handsFree = NSMenuItem(title: "Hands-Free Chat", action: #selector(pickHandsFree), keyEquivalent: "")
     private let saving = NSMenuItem(title: "Show Chats in Outrein", action: #selector(pickSaving), keyEquivalent: "")
 
     override init() {
@@ -34,6 +37,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             NSMenuItem(title: "Move Orb", action: #selector(pickMove), keyEquivalent: ""),
             NSMenuItem(title: "Back to Corner", action: #selector(pickCorner), keyEquivalent: ""),
             voices,
+            handsFree,
             saving,
             .separator(),
             NSMenuItem(title: "Quit Orbs", action: #selector(pickQuit), keyEquivalent: "q"),
@@ -61,6 +65,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         faces.title = facesAreShown() ? "Hide Faces" : "Show Faces"
         orb.title = orbIsShown() ? "Hide Orb" : "Show Orb"
         voices.title = isMuted() ? "Unmute Voices" : "Mute Voices"
+        handsFree.state = isHandsFree() ? .on : .off
         saving.state = isSaving() ? .on : .off       // a tick means they are kept there
     }
 
@@ -69,6 +74,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func pickMove() { moveOrb() }
     @objc private func pickCorner() { backToCorner() }
     @objc private func pickVoices() { toggleVoices() }
+    @objc private func pickHandsFree() { toggleHandsFree() }
     @objc private func pickSaving() { toggleSaving() }
     @objc private func pickQuit() { NSApp.terminate(nil) }
 }
