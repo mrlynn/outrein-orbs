@@ -119,6 +119,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard setup.setup.isFetching else { return .terminateNow }
         setup.setup.pause { sender.reply(toApplicationShouldTerminate: true) }
+        // Quitting matters more than the download, so don't wait long.
+        let limit = Timer(timeInterval: 3, repeats: false) { _ in MainActor.assumeIsolated { sender.reply(toApplicationShouldTerminate: true) } }
+        RunLoop.main.add(limit, forMode: .common)
+        RunLoop.main.add(limit, forMode: .modalPanel)
         return .terminateLater
     }
 

@@ -93,18 +93,23 @@ final class Fetch: NSObject, URLSessionDownloadDelegate {
     }
 
     /// Stops, and keeps what has arrived for next time.
+    /// Orbs may be quitting, when little else still runs, so the place is written down straight away.
     func pause(then done: @escaping () -> Void = {}) {
-        guard let task, waiting != nil else { return done() }
-        afterPause = done
-        task.cancel(byProducingResumeData: { _ in })
+        guard let task, waiting != nil, let current else { return done() }
+        let half = half(current)
+        task.cancel { data in
+            try? data?.write(to: half)
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) { done() }
+        }
     }
-    private var afterPause: () -> Void = {}
+    private var current: Engine.File?
 
     private func half(_ file: Engine.File) -> URL { Engine.folder.appendingPathComponent(file.name + ".resume") }
 
     private func download(_ file: Engine.File) async throws -> URL {
         try FileManager.default.createDirectory(at: Engine.folder, withIntermediateDirectories: true)
         let half = half(file)
+        current = file
         let old = try? Data(contentsOf: half)
         try? FileManager.default.removeItem(at: half)
         do {
@@ -114,7 +119,6 @@ final class Fetch: NSObject, URLSessionDownloadDelegate {
                 task?.resume()
             }
         } catch {
-            defer { afterPause(); afterPause = {} }
             if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? data.write(to: half) }
             throw error
         }

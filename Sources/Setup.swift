@@ -115,6 +115,7 @@ final class Setup: ObservableObject {
     }
 
     private func getModel() {
+        guard !isFetching else { return }
         let files = Engine.missing(for: Engine.suggestion())
         status[.answers] = .working("Starting the download…", done: 0)
         fetch.onProgress = { [weak self] now, all in
