@@ -119,11 +119,11 @@ final class Outrein {
             leave()
         }
         guard let engine = Engine.program, Engine.isReady else { throw trouble }
-        try await connect(to: engine, ["--data-dir", Engine.folder.path, "companion"])
+        try await connect(to: engine, ["--data-dir", Engine.folder.path, "companion"], standalone: true)
         isOwnEngine = true
     }
 
-    private func connect(to program: URL, _ arguments: [String]) async throws {
+    private func connect(to program: URL, _ arguments: [String], standalone: Bool = false) async throws {
         let new = Line()
         new.onMessage = { [weak self, weak new] in if let self, self.line === new { self.received($0) } }
         new.onEnd = { [weak self, weak new] in
@@ -133,7 +133,8 @@ final class Outrein {
         }
         do { try new.open(program, arguments) } catch { throw Problem.closed("The engine didn't start.") }
         line = new
-        for try await _ in send("hello", ["version": Self.version], within: 20).news {}
+        // "standalone" tells the engine that there may be no Outrein to send anyone to.
+        for try await _ in send("hello", ["version": Self.version, "standalone": standalone], within: 20).news {}
     }
 
     /// Lets go of this connection to try another.

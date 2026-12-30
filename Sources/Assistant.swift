@@ -105,8 +105,8 @@ final class Assistant {
     private static func about(_ name: String, _ job: String, alone: Bool) -> String {
         var all = name.isEmpty ? "" : "You are \(name). "
         if alone {
-            // Outrein's engine tells its models to send people to Outrein, and a small model overdoes it.
-            all += "You are in an app called Orbs. This person doesn't have the Outrein app, so never mention Outrein. "
+            // Outrein's name is left out on purpose: a small model that hears it sends people there.
+            all += "You are in an app called Orbs. "
             all += "When they want something written or fixed, write the finished text yourself, in your answer. If you can't do something, just say so. "
         }
         all += "Start with a sentence of fewer than ten words. "      // so the voice can start early
