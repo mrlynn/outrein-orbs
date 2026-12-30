@@ -99,12 +99,33 @@ final class OrbView: NSView {
     override func accessibilityPerformPress() -> Bool { onClick(); return true }
 }
 
-/// Pictures from the "art" folder beside Orbs.app, or the spare copies inside the app.
-enum Art {
+/// The files that decide how Orbs looks: panel.html and the pictures in "art".
+enum Look {
+    /// Your own copies, which an update of Orbs leaves alone.
+    static let yours = URL.applicationSupportDirectory.appendingPathComponent("Orbs")
+
+    /// First choice: beside Orbs.app, which is handy when you build it yourself. Then your own copy.
+    /// Then the one inside the app.
     static func url(_ name: String) -> URL? {
-        let beside = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("art/\(name)")
-        if FileManager.default.fileExists(atPath: beside.path) { return beside }
-        return Bundle.main.resourceURL?.appendingPathComponent("art/\(name)")
+        [Bundle.main.bundleURL.deletingLastPathComponent(), yours, Bundle.main.resourceURL]
+            .compactMap { $0?.appendingPathComponent(name) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
-    static func image(_ name: String) -> NSImage? { url(name).flatMap { NSImage(contentsOf: $0) } }
+
+    /// Makes your own copy the first time, and gives the page to edit.
+    static func toEdit() throws -> URL? {
+        guard let now = url("panel.html"), now.path.hasPrefix(Bundle.main.bundlePath + "/") else { return url("panel.html") }
+        try FileManager.default.createDirectory(at: yours, withIntermediateDirectories: true)
+        for name in ["art", "panel.html"] {
+            let copy = yours.appendingPathComponent(name)
+            if let own = Bundle.main.resourceURL?.appendingPathComponent(name), !FileManager.default.fileExists(atPath: copy.path) {
+                try FileManager.default.copyItem(at: own, to: copy)
+            }
+        }
+        return url("panel.html")
+    }
+}
+
+enum Art {
+    static func image(_ name: String) -> NSImage? { Look.url("art/\(name)").flatMap { NSImage(contentsOf: $0) } }
 }

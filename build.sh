@@ -18,6 +18,7 @@ echo "2 of 3  Signing..."
 # A steady signature lets macOS remember your microphone answer between builds.
 # With no developer certificate on the Mac, "-" gives a basic local signature.
 ID=$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')
+./engine.sh "$APP" - || echo "       so this copy of Orbs needs the Outrein app."
 codesign --force --sign "${ID:--}" "$APP" 2>/dev/null || codesign --force --sign - "$APP"
 
 echo "3 of 3  Replacing the old app..."

@@ -9,12 +9,15 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var toggleVoices: () -> Void = {}
     var toggleSaving: () -> Void = {}
     var toggleHandsFree: () -> Void = {}
+    var editLook: () -> Void = {}
+    var setUp: () -> Void = {}
     /// Asked each time the menu opens, so the words match what is on screen.
     var facesAreShown: () -> Bool = { false }
     var orbIsShown: () -> Bool = { true }
     var isMuted: () -> Bool = { false }
     var isSaving: () -> Bool = { true }
     var isHandsFree: () -> Bool = { false }
+    var isAlone: () -> Bool = { false }          // answering without Outrein, so there is nowhere to show chats
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
@@ -39,6 +42,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
             voices,
             handsFree,
             saving,
+            .separator(),
+            NSMenuItem(title: "Change Colors and Birds…", action: #selector(pickLook), keyEquivalent: ""),
+            NSMenuItem(title: "Set Up Orbs…", action: #selector(pickSetUp), keyEquivalent: ""),
             .separator(),
             NSMenuItem(title: "Quit Orbs", action: #selector(pickQuit), keyEquivalent: "q"),
         ]
@@ -66,6 +72,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         orb.title = orbIsShown() ? "Hide Orb" : "Show Orb"
         voices.title = isMuted() ? "Unmute Voices" : "Mute Voices"
         handsFree.state = isHandsFree() ? .on : .off
+        saving.isHidden = isAlone()
         saving.state = isSaving() ? .on : .off       // a tick means they are kept there
     }
 
@@ -76,5 +83,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func pickVoices() { toggleVoices() }
     @objc private func pickHandsFree() { toggleHandsFree() }
     @objc private func pickSaving() { toggleSaving() }
+    @objc private func pickLook() { editLook() }
+    @objc private func pickSetUp() { setUp() }
     @objc private func pickQuit() { NSApp.terminate(nil) }
 }

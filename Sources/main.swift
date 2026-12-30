@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuBar: MenuBar!
     let carry = CarryMode()
     let conversation = Conversation()
+    lazy var setup = SetupWindow(conversation.outrein)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         orb = OrbController()
@@ -20,8 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.panel.show($0)
             self?.orb.view.isWorking = $0.mode == .thinking || $0.mode == .answering
         }
+        conversation.onSetupNeeded = { [weak self] in self?.setup.show() }
         setUpDragging()
         setUpMenuBar()
+        setup.showIfNeeded()
     }
 
     /// If a display is added or removed, or the Dock changes, stay on screen.
@@ -47,7 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.isHandsFree = { [weak self] in self?.conversation.isHandsFree ?? false }
         menuBar.toggleHandsFree = { [weak self] in self?.conversation.isHandsFree.toggle() }
         menuBar.isSaving = { [weak self] in self?.conversation.assistant.isSaving ?? true }
+        menuBar.isAlone = { [weak self] in self?.conversation.outrein.isOwnEngine ?? false }
         menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
+        menuBar.setUp = { [weak self] in self?.setup.show() }
+        menuBar.editLook = {
+            do {
+                // TextEdit shows the page as code only when it is told to, so point to the file instead.
+                if let page = try Look.toEdit() { NSWorkspace.shared.activateFileViewerSelecting([page]) }
+            } catch { NSAlert(error: error).runModal() }
+        }
         menuBar.moveOrb = { [weak self] in self?.showOrb(); self?.carry.start() }
         menuBar.backToCorner = { [weak self] in
             self?.carry.stop()
@@ -104,6 +115,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         orb.move(to: Screens.keepInside(ball, near: place))
     }
 
+    /// A download that is under way is put aside first, so it can go on next time.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard setup.setup.isFetching else { return .terminateNow }
+        setup.setup.pause { sender.reply(toApplicationShouldTerminate: true) }
+        // Quitting matters more than the download, so don't wait long.
+        let limit = Timer(timeInterval: 3, repeats: false) { _ in MainActor.assumeIsolated { sender.reply(toApplicationShouldTerminate: true) } }
+        RunLoop.main.add(limit, forMode: .common)
+        RunLoop.main.add(limit, forMode: .modalPanel)
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         conversation.speaker.stop()
         conversation.outrein.close()
@@ -127,6 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if x < area.minX { x = ball.maxX + gap }
         let y = min(max(ball.minY, area.minY + 8), area.maxY - 8 - size.height)
         panel.window.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+}
+
+// Before 0.1.0, Orbs had another id. Keep what you chose there.
+if let old = UserDefaults(suiteName: "local.orbs.app") {
+    for key in ["muted", "saveChats", "handsFree"] where UserDefaults.standard.object(forKey: key) == nil {
+        if let value = old.object(forKey: key) { UserDefaults.standard.set(value, forKey: key) }
     }
 }
 
