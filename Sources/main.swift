@@ -9,7 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let conversation = Conversation()
     let shortcut = Shortcut()
     let recorder = ShortcutRecorder()
+    let settingsSession = SettingsSession()
     lazy var setup = SetupWindow(conversation.outrein)
+    lazy var settings = SettingsWindow(session: settingsSession)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         orb = OrbController()
@@ -31,15 +33,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         conversation.onSetupNeeded = { [weak self] in self?.setup.show() }
         setUpDragging()
+        setUpMainMenu()
         setUpMenuBar()
         setUpShortcut()
+        setUpSettings()
         setup.showIfNeeded()
+        if let pane = Self.requestedSettingsPane() {
+            settings.show(pane)
+        }
     }
 
     /// If a display is added or removed, or the Dock changes, stay on screen.
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         orb.rehome()
         placePanel()
+    }
+
+    /// Accessory apps still need a main menu so ⌘, and ⌘Q work while Settings is open.
+    func setUpMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Outrein Orbs")
+        appMenu.addItem(withTitle: "About Outrein Orbs", action: #selector(showAbout), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settingsItem.keyEquivalentModifierMask = .command
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Orbs", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.items.forEach { if $0.action == #selector(showAbout) || $0.action == #selector(showSettings) { $0.target = self } }
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+
+        NSApp.mainMenu = main
     }
 
     func setUpMenuBar() {
@@ -54,13 +92,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             if self.orb.window.isVisible { self.hideOrb() } else { self.showOrb() }
         }
-        menuBar.isMuted = { [weak self] in self?.conversation.speaker.isMuted ?? false }
-        menuBar.toggleVoices = { [weak self] in self?.conversation.speaker.isMuted.toggle() }
-        menuBar.isHandsFree = { [weak self] in self?.conversation.isHandsFree ?? false }
-        menuBar.toggleHandsFree = { [weak self] in self?.conversation.isHandsFree.toggle() }
-        menuBar.isSaving = { [weak self] in self?.conversation.assistant.isSaving ?? true }
-        menuBar.isAlone = { [weak self] in self?.conversation.outrein.isOwnEngine ?? false }
-        menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
         menuBar.shortcutReady = { [weak self] in self?.shortcut.isRegistered ?? false }
         menuBar.shortcutChoice = { [weak self] in self?.shortcut.choice ?? .default }
         menuBar.shortcutProblem = { [weak self] in
@@ -70,14 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                           registered: self.shortcut.isRegistered,
                                           takenByAnotherApp: self.shortcut.takenByAnotherApp)
         }
-        menuBar.changeShortcut = { [weak self] in self?.recorder.show() }
-        menuBar.setUp = { [weak self] in self?.setup.show() }
-        menuBar.editLook = {
-            do {
-                // TextEdit shows the page as code only when it is told to, so point to the file instead.
-                if let page = try Look.toEdit() { NSWorkspace.shared.activateFileViewerSelecting([page]) }
-            } catch { NSAlert(error: error).runModal() }
-        }
+        menuBar.openSettings = { [weak self] in self?.settings.show() }
         menuBar.moveOrb = { [weak self] in self?.showOrb(); self?.carry.start() }
         menuBar.backToCorner = { [weak self] in
             self?.carry.stop()
@@ -94,6 +118,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         carry.onStop = { [weak self] in self?.orb.savePlace() }
     }
 
+    func setUpSettings() {
+        settingsSession.onMute = { [weak self] muted in self?.conversation.speaker.isMuted = muted }
+        settingsSession.onHandsFree = { [weak self] on in self?.conversation.isHandsFree = on }
+        settingsSession.onSaving = { [weak self] on in self?.conversation.assistant.isSaving = on }
+        settingsSession.onShowFaces = { [weak self] in
+            self?.showOrb()
+            self?.togglePanel()
+            self?.settingsSession.refresh()
+        }
+        settingsSession.onMoveOrb = { [weak self] in self?.showOrb(); self?.carry.start() }
+        settingsSession.onBackToCorner = { [weak self] in
+            self?.carry.stop()
+            self?.showOrb()
+            self?.orb.moveToCorner()
+            self?.placePanel()
+            self?.settingsSession.refresh()
+        }
+        settingsSession.onChangeShortcut = { [weak self] in self?.recorder.show() }
+        settingsSession.onEditLook = {
+            do {
+                if let page = try Look.toEdit() { NSWorkspace.shared.activateFileViewerSelecting([page]) }
+            } catch { NSAlert(error: error).runModal() }
+        }
+        settingsSession.onSetUp = { [weak self] in self?.setup.show() }
+        settingsSession.snapshot = { [weak self] in
+            guard let self else { return SettingsSnapshot() }
+            return SettingsSnapshot(
+                facesAreShown: self.panel.isShown,
+                orbIsShown: self.orb.window.isVisible,
+                orbInCorner: self.orb.isInCorner,
+                shortcut: self.shortcut.choice,
+                shortcutNote: self.shortcut.lastChangeNote ?? ShortcutLogic.menuNote(
+                    choice: self.shortcut.choice,
+                    registered: self.shortcut.isRegistered,
+                    takenByAnotherApp: self.shortcut.takenByAnotherApp),
+                birds: self.conversation.birds,
+                answeringAlone: self.conversation.outrein.isOwnEngine
+            )
+        }
+        settingsSession.refreshConnection = { [weak self] in
+            await self?.connectionSnapshot() ?? ConnectionSnapshot()
+        }
+    }
+
+    func connectionSnapshot() async -> ConnectionSnapshot {
+        do {
+            try await conversation.outrein.open()
+            let list = try await conversation.outrein.list()
+            let model = (list["model"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            if conversation.outrein.isOwnEngine {
+                return ConnectionSnapshot(
+                    answeringAlone: true,
+                    chatsCanBeSaved: false,
+                    connectionLine: "Connected to Orbs' own engine.",
+                    engineLine: "Orbs' own engine, because Outrein isn't ready.",
+                    modelLine: model ?? Engine.suggestion().label
+                )
+            }
+            return ConnectionSnapshot(
+                answeringAlone: false,
+                chatsCanBeSaved: true,
+                connectionLine: "Connected to your Outrein.",
+                engineLine: "Your Outrein is answering.",
+                modelLine: model ?? "The model you use in Outrein"
+            )
+        } catch {
+            return ConnectionSnapshot(
+                answeringAlone: false,
+                chatsCanBeSaved: false,
+                connectionLine: Assistant.explain(error),
+                engineLine: "Looking for Outrein, then Orbs' own engine.",
+                modelLine: Engine.suggestion().label
+            )
+        }
+    }
+
     /// Control-Shift-Space shows the panel from any app, and hides it again.
     func setUpShortcut() {
         shortcut.onPress = { [weak self] in self?.toggleFromShortcut() }
@@ -103,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return .keptPrevious(.default, note: "") }
             let change = self.shortcut.apply(proposed)
             self.panel.setShortcutHint(self.shortcut.choice)
+            self.settingsSession.refresh()
             return change
         }
         panel.setShortcutHint(shortcut.choice)
@@ -201,14 +302,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let y = min(max(ball.minY, area.minY + 8), area.maxY - 8 - size.height)
         panel.window.setFrameOrigin(NSPoint(x: x, y: y))
     }
-}
 
-// Before 0.1.0, Orbs had another id, and then another folder. Keep what is there.
-if let old = UserDefaults(suiteName: "local.orbs.app") {
-    for key in ["muted", "saveChats", "handsFree"] where UserDefaults.standard.object(forKey: key) == nil {
-        if let value = old.object(forKey: key) { UserDefaults.standard.set(value, forKey: key) }
+    @objc func showSettings() { settings.show() }
+    @objc func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
+    }
+
+    /// `--settings` or `--settings=voice` opens a pane, used when taking screenshots.
+    static func requestedSettingsPane() -> SettingsPane? {
+        let args = ProcessInfo.processInfo.arguments
+        if let named = args.first(where: { $0.hasPrefix("--settings=") }) {
+            return SettingsPane.named(String(named.dropFirst("--settings=".count)))
+        }
+        if args.contains("--settings") { return .general }
+        if let env = ProcessInfo.processInfo.environment["ORBS_SETTINGS_PANE"] {
+            return SettingsPane.named(env)
+        }
+        return nil
     }
 }
+
+SettingsStore.migrateFromOldSuite()
 
 let oldFolder = URL.applicationSupportDirectory.appendingPathComponent("Orbs")
 if FileManager.default.fileExists(atPath: oldFolder.path), !FileManager.default.fileExists(atPath: Look.yours.path) {

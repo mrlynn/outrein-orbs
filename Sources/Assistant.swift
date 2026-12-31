@@ -9,9 +9,9 @@ final class Assistant {
 
     /// Whether chats show up in Outrein. When they don't, they are never written to the disk.
     /// Remembered the next time Orbs opens. The next question starts a new chat.
-    var isSaving = UserDefaults.standard.object(forKey: "saveChats") as? Bool ?? true {
+    var isSaving = SettingsStore.standard.isSavingChats {
         didSet {
-            UserDefaults.standard.set(isSaving, forKey: "saveChats")
+            SettingsStore.standard.isSavingChats = isSaving
             chats = [:]
         }
     }

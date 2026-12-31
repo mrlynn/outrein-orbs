@@ -20,9 +20,9 @@ final class Conversation {
 
     /// Whether a bird listens again after it has answered, and answers when you pause.
     /// Remembered the next time Orbs opens.
-    var isHandsFree = UserDefaults.standard.object(forKey: "handsFree") as? Bool ?? true {
+    var isHandsFree = SettingsStore.standard.isHandsFree {
         didSet {
-            UserDefaults.standard.set(isHandsFree, forKey: "handsFree")
+            SettingsStore.standard.isHandsFree = isHandsFree
             if !isHandsFree { goQuiet() }
         }
     }
