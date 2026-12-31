@@ -29,6 +29,8 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
     private var escapeMonitor: Any?
 
     private(set) var isShown = false
+    private var shortcutHint = ShortcutChoice.default.panelHint
+    private var shortcutSpoken = ShortcutChoice.default.spokenName + " from any app"
 
     override init() {
         window = DraggablePanel.make(size: NSSize(width: 372, height: 160))
@@ -91,6 +93,19 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
         // While the panel is open, notice when panel.html has been saved.
         watcher = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.reloadIfChanged() }
         watchEscape()
+    }
+
+    /// Show the current shortcut under the panel, or hide the line when it is off.
+    func setShortcutHint(_ choice: ShortcutChoice) {
+        shortcutHint = choice.panelHint
+        shortcutSpoken = choice.enabled ? "\(choice.spokenName) from any app" : "Shortcut off"
+        applyShortcutHint()
+    }
+
+    private func applyShortcutHint() {
+        web.callAsyncJavaScript("if (window.showShortcut) showShortcut(hint, spoken)",
+                                arguments: ["hint": shortcutHint, "spoken": shortcutSpoken],
+                                in: nil, in: .page)
     }
 
     /// Puts the keyboard in the question field without bringing Orbs in front of the other app.
@@ -156,7 +171,10 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
     }
 
     // After panel.html is reloaded, put everything back.
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { show(state) }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        show(state)
+        applyShortcutHint()
+    }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "talk", let name = message.body as? String { onTalk(name) }

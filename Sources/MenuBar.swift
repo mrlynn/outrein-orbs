@@ -11,6 +11,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var toggleHandsFree: () -> Void = {}
     var editLook: () -> Void = {}
     var setUp: () -> Void = {}
+    var changeShortcut: () -> Void = {}
     /// Asked each time the menu opens, so the words match what is on screen.
     var facesAreShown: () -> Bool = { false }
     var orbIsShown: () -> Bool = { true }
@@ -20,6 +21,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var isAlone: () -> Bool = { false }          // answering without Outrein, so there is nowhere to show chats
     var shortcutReady: () -> Bool = { true }
     var shortcutProblem: () -> String? = { nil }
+    var shortcutChoice: () -> ShortcutChoice = { .default }
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
@@ -49,6 +51,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             handsFree,
             saving,
             .separator(),
+            NSMenuItem(title: "Change Shortcut…", action: #selector(pickShortcut), keyEquivalent: ""),
             NSMenuItem(title: "Change Colors and Birds…", action: #selector(pickLook), keyEquivalent: ""),
             NSMenuItem(title: "Set Up Orbs…", action: #selector(pickSetUp), keyEquivalent: ""),
             .separator(),
@@ -81,9 +84,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         faces.title = facesAreShown() ? "Hide Faces" : "Show Faces"
-        if shortcutReady() {
-            faces.keyEquivalent = " "
-            faces.keyEquivalentModifierMask = [.option, .shift]
+        let choice = shortcutChoice()
+        if shortcutReady(), choice.enabled {
+            faces.keyEquivalent = choice.menuKeyEquivalent
+            faces.keyEquivalentModifierMask = choice.menuModifierMask
         } else {
             faces.keyEquivalent = ""
             faces.keyEquivalentModifierMask = []
@@ -108,6 +112,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func pickVoices() { toggleVoices() }
     @objc private func pickHandsFree() { toggleHandsFree() }
     @objc private func pickSaving() { toggleSaving() }
+    @objc private func pickShortcut() { changeShortcut() }
     @objc private func pickLook() { editLook() }
     @objc private func pickSetUp() { setUp() }
     @objc private func pickQuit() { NSApp.terminate(nil) }

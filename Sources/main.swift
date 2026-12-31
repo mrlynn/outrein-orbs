@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let carry = CarryMode()
     let conversation = Conversation()
     let shortcut = Shortcut()
+    let recorder = ShortcutRecorder()
     lazy var setup = SetupWindow(conversation.outrein)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -61,11 +62,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.isAlone = { [weak self] in self?.conversation.outrein.isOwnEngine ?? false }
         menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
         menuBar.shortcutReady = { [weak self] in self?.shortcut.isRegistered ?? false }
+        menuBar.shortcutChoice = { [weak self] in self?.shortcut.choice ?? .default }
         menuBar.shortcutProblem = { [weak self] in
             guard let self else { return nil }
-            return ShortcutLogic.menuNote(registered: self.shortcut.isRegistered,
+            if let note = self.shortcut.lastChangeNote { return note }
+            return ShortcutLogic.menuNote(choice: self.shortcut.choice,
+                                          registered: self.shortcut.isRegistered,
                                           takenByAnotherApp: self.shortcut.takenByAnotherApp)
         }
+        menuBar.changeShortcut = { [weak self] in self?.recorder.show() }
         menuBar.setUp = { [weak self] in self?.setup.show() }
         menuBar.editLook = {
             do {
@@ -89,10 +94,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         carry.onStop = { [weak self] in self?.orb.savePlace() }
     }
 
-    /// Option-Shift-Space shows the panel from any app, and hides it again.
+    /// Control-Shift-Space shows the panel from any app, and hides it again.
     func setUpShortcut() {
         shortcut.onPress = { [weak self] in self?.toggleFromShortcut() }
         shortcut.start()
+        recorder.current = { [weak self] in self?.shortcut.choice ?? .default }
+        recorder.onChange = { [weak self] proposed in
+            guard let self else { return .keptPrevious(.default, note: "") }
+            let change = self.shortcut.apply(proposed)
+            self.panel.setShortcutHint(self.shortcut.choice)
+            return change
+        }
+        panel.setShortcutHint(shortcut.choice)
     }
 
     func toggleFromShortcut() {
