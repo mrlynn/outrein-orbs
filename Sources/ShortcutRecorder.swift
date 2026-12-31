@@ -15,7 +15,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
         refresh()
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
-        window?.makeFirstResponder(field)
+        if !recording { window?.makeFirstResponder(nil) }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -41,17 +41,9 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
         help.textColor = .secondaryLabelColor
         help.frame = NSRect(x: 20, y: 128, width: 320, height: 18)
 
-        let well = NSView(frame: NSRect(x: 20, y: 86, width: 320, height: 36))
-        well.wantsLayer = true
-        well.layer?.cornerRadius = 8
-        well.layer?.borderWidth = 1
-        well.layer?.borderColor = NSColor.separatorColor.cgColor
-        well.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.7).cgColor
-
-        let recorder = RecorderField(frame: NSRect(x: 8, y: 4, width: 304, height: 28))
+        let recorder = RecorderField(frame: NSRect(x: 20, y: 90, width: 320, height: 28))
         recorder.onBegin = { [weak self] in self?.startWatching() }
         recorder.onKey = { [weak self] event in self?.record(event) }
-        well.addSubview(recorder)
         field = recorder
 
         let status = label("", size: 12, weight: .regular)
@@ -77,7 +69,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
 
         let box = NSView(frame: glass.bounds)
         box.autoresizingMask = [.width, .height]
-        [title, help, well, status, off, reset, done].forEach(box.addSubview)
+        [title, help, recorder, status, off, reset, done].forEach(box.addSubview)
         glass.contentView = box
         panel.contentView = glass
         panel.center()
@@ -87,6 +79,7 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     private func refresh(message: String? = nil) {
         let choice = current()
         field?.show(choice)
+        if window?.firstResponder === field { window?.makeFirstResponder(nil) }
         note?.stringValue = message ?? (choice.enabled ? "This shortcut works from any app." : "The shortcut is off.")
     }
 
@@ -95,7 +88,8 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
     private func startWatching() {
         stopWatching()
         recording = true
-        field?.stringValue = "Press shortcut"
+        field?.showRecording()
+        window?.makeFirstResponder(field)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.record(event)
             return nil
@@ -161,15 +155,19 @@ final class ShortcutRecorder: NSObject, NSWindowDelegate {
 private final class RecorderField: NSTextField {
     var onBegin: () -> Void = {}
     var onKey: (NSEvent) -> Void = { _ in }
+    private var showsFocusRing = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         isEditable = false
         isSelectable = false
-        isBezeled = false
-        drawsBackground = false
+        isBezeled = true
+        bezelStyle = .roundedBezel
+        drawsBackground = true
+        backgroundColor = .controlBackgroundColor
+        textColor = .labelColor
         alignment = .center
-        font = .systemFont(ofSize: 15, weight: .medium)
+        font = .systemFont(ofSize: 13, weight: .regular)
         focusRingType = .default
         setAccessibilityLabel("Keyboard shortcut")
         setAccessibilityHelp("Click, then press a new shortcut")
@@ -188,8 +186,52 @@ private final class RecorderField: NSTextField {
         onKey(event)
     }
 
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.resignFirstResponder()
+    }
+
+    override var focusRingMaskBounds: NSRect { bounds }
+
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 6, yRadius: 6).fill()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard showsFocusRing else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSColor.keyboardFocusIndicatorColor.setStroke()
+        let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
+        ring.lineWidth = 3
+        ring.stroke()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
     func show(_ choice: ShortcutChoice) {
+        showsFocusRing = false
+        isEditable = false
+        placeholderString = nil
+        textColor = .labelColor
+        backgroundColor = .controlBackgroundColor
         stringValue = choice.enabled ? choice.displayName : "Off"
         setAccessibilityValue(choice.spokenName)
+        needsDisplay = true
+    }
+
+    func showRecording() {
+        showsFocusRing = true
+        isEditable = true
+        stringValue = ""
+        placeholderString = "Press a shortcut…"
+        textColor = .labelColor
+        backgroundColor = .controlBackgroundColor
+        setAccessibilityValue("Press a shortcut")
+        needsDisplay = true
     }
 }
