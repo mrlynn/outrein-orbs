@@ -7,9 +7,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Called when everything handed over so far has been said.
     var onQuiet: () -> Void = {}
     /// Muting stops the current sentence, and is remembered the next time Orbs opens.
-    var isMuted = UserDefaults.standard.bool(forKey: "muted") {
+    var isMuted = SettingsStore.standard.isMuted {
         didSet {
-            UserDefaults.standard.set(isMuted, forKey: "muted")
+            SettingsStore.standard.isMuted = isMuted
             if isMuted { stop() }
         }
     }

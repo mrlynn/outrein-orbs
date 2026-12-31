@@ -6,19 +6,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var toggleOrb: () -> Void = {}
     var moveOrb: () -> Void = {}
     var backToCorner: () -> Void = {}
-    var toggleVoices: () -> Void = {}
-    var toggleSaving: () -> Void = {}
-    var toggleHandsFree: () -> Void = {}
-    var editLook: () -> Void = {}
-    var setUp: () -> Void = {}
-    var changeShortcut: () -> Void = {}
+    var openSettings: () -> Void = {}
     /// Asked each time the menu opens, so the words match what is on screen.
     var facesAreShown: () -> Bool = { false }
     var orbIsShown: () -> Bool = { true }
-    var isMuted: () -> Bool = { false }
-    var isSaving: () -> Bool = { true }
-    var isHandsFree: () -> Bool = { false }
-    var isAlone: () -> Bool = { false }          // answering without Outrein, so there is nowhere to show chats
     var shortcutReady: () -> Bool = { true }
     var shortcutProblem: () -> String? = { nil }
     var shortcutChoice: () -> ShortcutChoice = { .default }
@@ -27,10 +18,6 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
     private let orb = NSMenuItem(title: "Hide Orb", action: #selector(pickOrb), keyEquivalent: "")
     private let shortcutNote = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-
-    private let voices = NSMenuItem(title: "Mute Voices", action: #selector(pickVoices), keyEquivalent: "")
-    private let handsFree = NSMenuItem(title: "Hands-Free Chat", action: #selector(pickHandsFree), keyEquivalent: "")
-    private let saving = NSMenuItem(title: "Show Chats in Outrein", action: #selector(pickSaving), keyEquivalent: "")
 
     override init() {
         super.init()
@@ -41,19 +28,16 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu.delegate = self
         shortcutNote.isEnabled = false
         shortcutNote.isHidden = true
+        let settings = NSMenuItem(title: "Settings…", action: #selector(pickSettings), keyEquivalent: ",")
+        settings.keyEquivalentModifierMask = .command
         menu.items = [
             faces,
             shortcutNote,
             orb,
             NSMenuItem(title: "Move Orb", action: #selector(pickMove), keyEquivalent: ""),
             NSMenuItem(title: "Back to Corner", action: #selector(pickCorner), keyEquivalent: ""),
-            voices,
-            handsFree,
-            saving,
             .separator(),
-            NSMenuItem(title: "Change Shortcut…", action: #selector(pickShortcut), keyEquivalent: ""),
-            NSMenuItem(title: "Change Colors and Birds…", action: #selector(pickLook), keyEquivalent: ""),
-            NSMenuItem(title: "Set Up Orbs…", action: #selector(pickSetUp), keyEquivalent: ""),
+            settings,
             .separator(),
             NSMenuItem(title: "About Outrein Orbs", action: #selector(pickAbout), keyEquivalent: ""),
             NSMenuItem(title: "Quit Orbs", action: #selector(pickQuit), keyEquivalent: "q"),
@@ -99,21 +83,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
             shortcutNote.isHidden = true
         }
         orb.title = orbIsShown() ? "Hide Orb" : "Show Orb"
-        voices.title = isMuted() ? "Unmute Voices" : "Mute Voices"
-        handsFree.state = isHandsFree() ? .on : .off
-        saving.isHidden = isAlone()
-        saving.state = isSaving() ? .on : .off       // a tick means they are kept there
     }
 
     @objc private func pickFaces() { toggleFaces() }
     @objc private func pickOrb() { toggleOrb() }
     @objc private func pickMove() { moveOrb() }
     @objc private func pickCorner() { backToCorner() }
-    @objc private func pickVoices() { toggleVoices() }
-    @objc private func pickHandsFree() { toggleHandsFree() }
-    @objc private func pickSaving() { toggleSaving() }
-    @objc private func pickShortcut() { changeShortcut() }
-    @objc private func pickLook() { editLook() }
-    @objc private func pickSetUp() { setUp() }
+    @objc private func pickSettings() { openSettings() }
     @objc private func pickQuit() { NSApp.terminate(nil) }
 }

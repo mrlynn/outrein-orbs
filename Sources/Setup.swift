@@ -140,7 +140,7 @@ final class Setup: ObservableObject {
     func pause(then done: @escaping () -> Void = {}) { fetch.pause(then: done) }
     var isFetching: Bool { isWorking(.answers) }
 
-    func rememberIfReady() { if isReady { UserDefaults.standard.set(true, forKey: "isSetUp") } }
+    func rememberIfReady() { if isReady { SettingsStore.standard.isSetUp = true } }
 }
 
 /// The window that opens by itself the first time, and later from the menu.
@@ -157,7 +157,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
     /// Once everything has been there, Orbs doesn't look again unless something goes wrong.
     func showIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: "isSetUp") else { return }
+        guard !SettingsStore.standard.isSetUp else { return }
         Task {
             await setup.check()
             if setup.isReady { setup.rememberIfReady() } else { show() }
