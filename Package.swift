@@ -16,7 +16,8 @@ let package = Package(
                 "Assistant.swift", "Birds.swift", "CarryMode.swift", "Conversation.swift",
                 "Engine.swift", "Listener.swift", "MenuBar.swift", "NaturalVoice.swift",
                 "OrbController.swift", "OrbView.swift", "Outrein.swift", "PanelController.swift",
-                "Setup.swift", "Speaker.swift", "Shortcut.swift", "Windows.swift", "main.swift",
+                "Setup.swift", "Speaker.swift", "Shortcut.swift", "ShortcutRecorder.swift",
+                "Windows.swift", "main.swift",
             ],
             sources: ["PanelInput.swift", "ShortcutLogic.swift", "OrbPlace.swift"]
         ),

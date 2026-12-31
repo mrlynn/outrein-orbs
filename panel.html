@@ -176,7 +176,7 @@
     <span id="talk-label">Talk</span>
   </button>
   <p id="note" role="status"></p>
-  <p id="summon" aria-label="Option Shift Space from any app">Option-Shift-Space from any app</p>
+  <p id="summon" aria-label="Control Shift Space from any app">Control-Shift-Space from any app</p>
 </main>
 
 <script>
@@ -327,6 +327,13 @@
   // mode is "idle", "listening", "thinking" or "answering".
   const LABELS = { idle: "Talk", listening: "Done", thinking: "Stop", answering: "Stop" };
   let now = { mode: "idle", who: "", words: "", answer: "", note: "" };
+
+  window.showShortcut = (hint, spoken) => {
+    const line = document.getElementById("summon");
+    line.hidden = !hint;
+    line.textContent = hint || "";
+    line.setAttribute("aria-label", spoken || "");
+  };
 
   window.showState = state => {
     now = state;
