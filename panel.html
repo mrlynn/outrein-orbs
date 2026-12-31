@@ -148,6 +148,7 @@
   .thinking #talk, .answering #talk { color: var(--text); background: var(--chosen); }
 
   #note { margin-top: 10px; font-size: 12px; line-height: 1.4; color: var(--text-soft); }
+  #summon { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--text-soft); }
   #words:empty, #answer:empty, #note:empty { display: none; }
 </style>
 </head>
@@ -175,6 +176,7 @@
     <span id="talk-label">Talk</span>
   </button>
   <p id="note" role="status"></p>
+  <p id="summon" aria-label="Option Shift Space from any app">Option-Shift-Space from any app</p>
 </main>
 
 <script>

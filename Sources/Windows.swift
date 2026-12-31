@@ -73,6 +73,8 @@ final class DraggablePanel: FloatingWindow {
 final class DragTracker {
     var onBegin: () -> Void = {}
     var onMove: (NSPoint) -> Void = { _ in }
+    /// Called when a drag finishes, so the orb's place can be remembered.
+    var onEnd: () -> Void = {}
 
     private var start: NSPoint?
     private var isDragging = false
@@ -93,7 +95,9 @@ final class DragTracker {
 
     /// Returns true for a real click: pressed and released here, without dragging.
     func endedAsClick() -> Bool {
+        let dragged = start != nil && isDragging
         defer { start = nil; isDragging = false }
+        if dragged { onEnd() }
         return start != nil && !isDragging
     }
 }
