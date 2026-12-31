@@ -18,10 +18,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
     var isSaving: () -> Bool = { true }
     var isHandsFree: () -> Bool = { false }
     var isAlone: () -> Bool = { false }          // answering without Outrein, so there is nowhere to show chats
+    var shortcutReady: () -> Bool = { true }
+    var shortcutProblem: () -> String? = { nil }
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let faces = NSMenuItem(title: "Show Faces", action: #selector(pickFaces), keyEquivalent: "")
     private let orb = NSMenuItem(title: "Hide Orb", action: #selector(pickOrb), keyEquivalent: "")
+    private let shortcutNote = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     private let voices = NSMenuItem(title: "Mute Voices", action: #selector(pickVoices), keyEquivalent: "")
     private let handsFree = NSMenuItem(title: "Hands-Free Chat", action: #selector(pickHandsFree), keyEquivalent: "")
@@ -34,8 +37,11 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
+        shortcutNote.isEnabled = false
+        shortcutNote.isHidden = true
         menu.items = [
             faces,
+            shortcutNote,
             orb,
             NSMenuItem(title: "Move Orb", action: #selector(pickMove), keyEquivalent: ""),
             NSMenuItem(title: "Back to Corner", action: #selector(pickCorner), keyEquivalent: ""),
@@ -75,6 +81,19 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         faces.title = facesAreShown() ? "Hide Faces" : "Show Faces"
+        if shortcutReady() {
+            faces.keyEquivalent = " "
+            faces.keyEquivalentModifierMask = [.option, .shift]
+        } else {
+            faces.keyEquivalent = ""
+            faces.keyEquivalentModifierMask = []
+        }
+        if let problem = shortcutProblem() {
+            shortcutNote.title = problem
+            shortcutNote.isHidden = false
+        } else {
+            shortcutNote.isHidden = true
+        }
         orb.title = orbIsShown() ? "Hide Orb" : "Show Orb"
         voices.title = isMuted() ? "Unmute Voices" : "Mute Voices"
         handsFree.state = isHandsFree() ? .on : .off

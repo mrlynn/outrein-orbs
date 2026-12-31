@@ -3,6 +3,8 @@ import AppKit
 /// "Move Orb" from the menu: the orb follows the pointer until the next click.
 final class CarryMode {
     var onMove: (NSPoint) -> Void = { _ in }
+    /// Called when the orb is dropped, so its place can be remembered.
+    var onStop: () -> Void = {}
     private var timer: Timer?
     private var watchers: [Any] = []
 
@@ -24,9 +26,11 @@ final class CarryMode {
     }
 
     func stop() {
+        let wasActive = timer != nil
         timer?.invalidate()
         timer = nil
         watchers.forEach(NSEvent.removeMonitor)
         watchers = []
+        if wasActive { onStop() }
     }
 }

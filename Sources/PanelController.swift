@@ -93,6 +93,12 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
         watchEscape()
     }
 
+    /// Puts the keyboard in the question field without bringing Orbs in front of the other app.
+    func focusAsk() {
+        takeKeyboard()
+        web.evaluateJavaScript("document.getElementById('ask') && document.getElementById('ask').focus()")
+    }
+
     func hide() {
         isShown = false
         watcher?.invalidate()

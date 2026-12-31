@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuBar: MenuBar!
     let carry = CarryMode()
     let conversation = Conversation()
+    let shortcut = Shortcut()
     lazy var setup = SetupWindow(conversation.outrein)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -30,12 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         conversation.onSetupNeeded = { [weak self] in self?.setup.show() }
         setUpDragging()
         setUpMenuBar()
+        setUpShortcut()
         setup.showIfNeeded()
     }
 
     /// If a display is added or removed, or the Dock changes, stay on screen.
     func applicationDidChangeScreenParameters(_ notification: Notification) {
-        if orb.isInCorner { orb.moveToCorner() } else { moveOrb(to: orb.ballFrame, near: orb.ballFrame) }
+        orb.rehome()
         placePanel()
     }
 
@@ -58,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.isSaving = { [weak self] in self?.conversation.assistant.isSaving ?? true }
         menuBar.isAlone = { [weak self] in self?.conversation.outrein.isOwnEngine ?? false }
         menuBar.toggleSaving = { [weak self] in self?.conversation.assistant.isSaving.toggle() }
+        menuBar.shortcutReady = { [weak self] in self?.shortcut.isRegistered ?? false }
+        menuBar.shortcutProblem = { [weak self] in
+            guard let self else { return nil }
+            return ShortcutLogic.menuNote(registered: self.shortcut.isRegistered,
+                                          takenByAnotherApp: self.shortcut.takenByAnotherApp)
+        }
         menuBar.setUp = { [weak self] in self?.setup.show() }
         menuBar.editLook = {
             do {
@@ -77,6 +85,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let ball = NSRect(x: point.x - half, y: point.y - half, width: half * 2, height: half * 2)
             self?.moveOrb(to: ball, near: ball)
             self?.placePanel()
+        }
+        carry.onStop = { [weak self] in self?.orb.savePlace() }
+    }
+
+    /// Option-Shift-Space shows the panel from any app, and hides it again.
+    func setUpShortcut() {
+        shortcut.onPress = { [weak self] in self?.toggleFromShortcut() }
+        shortcut.start()
+    }
+
+    func toggleFromShortcut() {
+        switch ShortcutLogic.press(panelShown: panel.isShown) {
+        case .hidePanel:
+            hidePanel()
+        case .summon:
+            showOrb()
+            placePanel()
+            panel.show()
+            panel.focusAsk()
         }
     }
 
@@ -99,6 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         orb.view.drag.onBegin = begin
         panel.window.drag.onBegin = begin
+        let remember = { [weak self] in self?.orb.savePlace() ?? () }
+        orb.view.drag.onEnd = remember
+        panel.window.drag.onEnd = remember
 
         orb.view.drag.onMove = { [weak self] by in
             guard let self else { return }
@@ -133,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        orb.savePlace()
+        shortcut.stop()
         conversation.speaker.stop()
         conversation.outrein.close()
     }

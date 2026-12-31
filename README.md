@@ -7,7 +7,7 @@ A glowing orb that floats over your other windows. Click it to meet Outrein's bi
 You need a Mac with Apple silicon (M1 or newer), macOS 26, and 8 to 12 GB of free disk space. 16 GB of memory or more is best.
 
 1. Open `Outrein-Orbs.dmg` and drag **Outrein Orbs** to **Applications**.
-2. Open **Outrein Orbs**. The orb appears in the bottom right corner, and a setup window opens if something is missing.
+2. Open **Outrein Orbs**. The first time, the orb appears in the bottom right corner, and a setup window opens if something is missing. After that it comes back where you left it.
 3. Press the button on each line that has one. A tick appears when it's done:
 
 | Line | What happens |
@@ -23,9 +23,10 @@ You can pause the download, close the window, or quit. It goes on from where it 
 | To do this | Do this |
 |---|---|
 | Show or hide the birds | Click the orb |
+| Call Orbs from any app | Press **⌥⇧Space**. The panel opens and the question field is ready. Press it again to put the panel away. This needs no extra permission |
 | Choose who answers | Click a bird, or press **Talk** and start with its name: "Wren, help me write a thank you note" |
 | Say hello to a bird | Press **Talk** and say only its name |
-| Move things | Drag the orb, or drag any part of the panel. They move together |
+| Move things | Drag the orb, or drag any part of the panel. They move together. Orbs remembers the place |
 | Ask something | Click the orb, press **Talk** once, and speak. The bird answers when you pause, then listens again |
 | Type a question | Click the field that says **Ask, or press Talk**, type, and press **Return**. The same bird answers. You can mix typing and talking in one chat |
 | Copy an answer | Press **Copy** beside a finished answer, then paste it into another app |
@@ -37,10 +38,10 @@ You can pause the download, close the window, or quit. It goes on from where it 
 
 The menu has these choices:
 
-- **Show Faces** opens the birds. It says **Hide Faces** while they are open.
+- **Show Faces** opens the birds. It says **Hide Faces** while they are open. The menu shows **⌥⇧Space** beside it. If another app already uses that shortcut, a quiet line in the menu says so, and Orbs still works.
 - **Hide Orb** puts everything away. It then says **Show Orb**, which brings it back.
-- **Move Orb** makes the orb follow your pointer. Click once to drop it.
-- **Back to Corner** returns it to the bottom right.
+- **Move Orb** makes the orb follow your pointer. Click once to drop it. The place is remembered.
+- **Back to Corner** returns it to the bottom right. That place is remembered too.
 - **Mute Voices** keeps the birds quiet. Answers still appear in the panel. Orbs remembers this choice.
 - **Hands-Free Chat** has a tick while the birds listen again by themselves. Without the tick, you press **Talk** and **Done** for each question. Orbs remembers this choice.
 - **Show Chats in Outrein** has a tick while your chats with the birds are kept in Outrein, under Recents. Click it to remove the tick, and new chats are never saved. Chats already in Outrein stay there until you delete them. Orbs remembers this choice, and the next question starts a new chat. It's only in the menu while Outrein is answering.
@@ -49,7 +50,9 @@ The menu has these choices:
 - **About Outrein Orbs** shows the version you have.
 - **Quit Orbs** closes the app.
 
-The orb starts in the corner each time you open the app. Its glow is green at rest and amber while an answer is on the way.
+The first time you open Orbs, the orb starts in the corner. After you move it, it comes back to the same place, even after a restart. If that display is gone, it returns to the corner, and it stays on screen when displays change. Its glow is green at rest and amber while an answer is on the way.
+
+**⌥⇧Space** calls Orbs from any app, including a full-screen one. It does not need Accessibility or Input Monitoring. The panel shows the shortcut, and the words still stay on this Mac.
 
 ## The first time you press Talk
 
@@ -125,7 +128,7 @@ The earlier robot look is saved as `panel-robots.html`.
 
 You need Xcode's command line tools. This takes a few seconds, then restarts the app. If Outrein 0.8.1 or newer is in Applications, its engine is copied into Orbs.
 
-To run the tests for typing and Copy:
+To run the tests for typing, Copy, the shortcut, and the remembered place:
 
 ```bash
 swift test
@@ -145,10 +148,10 @@ ORBS_OUTREIN=~/path/to/outrein "$HOME/code/orbs/Outrein Orbs.app/Contents/MacOS/
 
 ## How it was built, one piece at a time
 
-1. **The orb.** A Mac window is normally a box with a title bar. This one has no box, a clear background, and a setting that keeps it above other windows. Pip's portrait is painted on it, shaded to look like a glass ball. *Files: `OrbView.swift`, `OrbController.swift`*
+1. **The orb.** A Mac window is normally a box with a title bar. This one has no box, a clear background, and a setting that keeps it above other windows. Pip's portrait is painted on it, shaded to look like a glass ball. The place is stored as a screen and a corner offset. *Files: `OrbView.swift`, `OrbController.swift`, `OrbPlace.swift`*
 2. **The panel.** This is a second clear window. The Mac supplies the glass, and a small built-in web page supplies everything on it. That page is `panel.html`. The app blocks the page from using the internet. *File: `PanelController.swift`*
 3. **Dragging.** If the pointer moves more than a few dots while pressed, it is a drag. Otherwise it is a click. *File: `Windows.swift`*
-4. **The menu bar icon.** Each menu choice calls the same code as clicking or dragging. *Files: `MenuBar.swift`, `CarryMode.swift`*
+4. **The menu bar icon.** Each menu choice calls the same code as clicking or dragging. **⌥⇧Space** is registered with the Mac as a global shortcut. *Files: `MenuBar.swift`, `CarryMode.swift`, `Shortcut.swift`*
 5. **The Talk button.** The page tells the app the button was pressed. The app passes microphone sound to the recognizer and sends the words back to the page. A typed question takes the same path, without the microphone. *Files: `Listener.swift`, `Conversation.swift`, `PanelInput.swift`*
 6. **The answers.** When you finish speaking, the app sends your words to Outrein, or to its own copy of Outrein's engine, and shows the reply as it arrives. The two swap short messages through a private line that closes when either one stops. *Files: `Outrein.swift`, `Assistant.swift`, `Conversation.swift`*
 7. **Voices, jobs and names.** The page tells the app each bird's voice, job and name. The app reads out each sentence as soon as it is complete, and checks whether your first word was a bird's name. *Files: `Speaker.swift`, `Birds.swift`*
