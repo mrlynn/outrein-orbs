@@ -25,16 +25,36 @@ class FloatingWindow: NSPanel {
 /// A floating window you can drag by any part of it. Plain clicks still reach its buttons.
 final class DraggablePanel: FloatingWindow {
     let drag = DragTracker()
+    /// True when this mouse gesture belongs to the text field, so selecting text doesn't drag the panel.
+    var ownsPointer: (NSEvent) -> Bool = { _ in false }
+    /// Escape while the panel is the key window.
+    var onEscape: () -> Void = {}
+    private var fieldHoldsPointer = false
+
+    override func cancelOperation(_ sender: Any?) { onEscape() }
+
+    /// The panel can take the keyboard for the text field without becoming the main window.
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
-            drag.begin()
-            super.sendEvent(event)
+            fieldHoldsPointer = ownsPointer(event)
+            if fieldHoldsPointer {
+                makeKey()
+                super.sendEvent(event)
+            } else {
+                drag.begin()
+                super.sendEvent(event)
+            }
         case .leftMouseDragged:
-            drag.move()
+            if fieldHoldsPointer { super.sendEvent(event) } else { drag.move() }
         case .leftMouseUp:
-            if drag.endedAsClick() {
+            if fieldHoldsPointer {
+                fieldHoldsPointer = false
+                super.sendEvent(event)
+            } else if drag.endedAsClick() {
                 super.sendEvent(event)
             } else if let away = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: -500, y: -500),
                                                     modifierFlags: [], timestamp: event.timestamp,

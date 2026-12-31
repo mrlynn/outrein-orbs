@@ -11,6 +11,12 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
     var onTalk: (String) -> Void = { _ in }
     /// Called when a bird is picked, with its name.
     var onPick: (String) -> Void = { _ in }
+    /// Called when a typed question is sent.
+    var onAsk: (String) -> Void = { _ in }
+    /// Called when typing starts, so listening can stop.
+    var onTyping: () -> Void = {}
+    /// Called when Escape is pressed while the panel is open.
+    var onEscape: () -> Void = {}
 
     /// Called with the list of birds each time panel.html loads.
     var onBirds: ([Bird]) -> Void = { _ in }
@@ -19,6 +25,8 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
     private let web: PanelWebView
     private var watcher: Timer?
     private var loadedVersion: Date?
+    private var typingField = NSRect.zero
+    private var escapeMonitor: Any?
 
     private(set) var isShown = false
 
@@ -51,6 +59,16 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
         settings.userContentController.add(WeakHandler(self), name: "pick")
 
         settings.userContentController.add(WeakHandler(self), name: "birds")
+        settings.userContentController.add(WeakHandler(self), name: "ask")
+        settings.userContentController.add(WeakHandler(self), name: "copy")
+        settings.userContentController.add(WeakHandler(self), name: "focus")
+        settings.userContentController.add(WeakHandler(self), name: "typing")
+        settings.userContentController.add(WeakHandler(self), name: "escape")
+        settings.userContentController.add(WeakHandler(self), name: "field")
+
+        window.becomesKeyOnlyIfNeeded = false
+        window.ownsPointer = { [weak self] event in self?.isInTypingField(event) ?? false }
+        window.onEscape = { [weak self] in self?.onEscape() }
 
         web.navigationDelegate = self
         web.setValue(false, forKey: "drawsBackground")   // let the glass show through
@@ -72,11 +90,13 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
         NSAnimationContext.runAnimationGroup { $0.duration = 0.16; window.animator().alphaValue = 1 }
         // While the panel is open, notice when panel.html has been saved.
         watcher = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.reloadIfChanged() }
+        watchEscape()
     }
 
     func hide() {
         isShown = false
         watcher?.invalidate()
+        stopWatchingEscape()
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.12; window.animator().alphaValue = 0 }) { [weak self] in
             guard let self, !self.isShown else { return }
             self.window.orderOut(nil)
@@ -136,6 +156,12 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
         if message.name == "talk", let name = message.body as? String { onTalk(name) }
         if message.name == "pick", let name = message.body as? String { onPick(name) }
         if message.name == "birds", let list = message.body as? [[String: Any]] { onBirds(list.compactMap(Bird.init)) }
+        if message.name == "ask", let text = message.body as? String { onAsk(text) }
+        if message.name == "typing" { onTyping() }
+        if message.name == "escape" { onEscape() }
+        if message.name == "focus" { takeKeyboard() }
+        if message.name == "copy" { copyAnswer() }
+        if message.name == "field" { rememberTypingField(message.body) }
         if message.name == "size", let m = message.body as? [String: Double],
            let w = m["w"], let h = m["h"], w > 20, h > 20 {
             glass.cornerRadius = m["corners"] ?? 0
@@ -144,11 +170,55 @@ final class PanelController: NSObject, WKNavigationDelegate, WKScriptMessageHand
             onResize()
         }
     }
+
+    /// Makes the panel the key window so the text field can take typing, without activating Orbs.
+    private func takeKeyboard() {
+        window.makeKey()
+        window.makeFirstResponder(web)
+    }
+
+    /// Copies the finished answer through the Mac's clipboard, not the web view.
+    private func copyAnswer() {
+        guard PanelInput.canCopy(answer: state.answer, mode: state.mode.rawValue) else { return }
+        let text = PanelInput.copyText(from: state.answer)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    private func rememberTypingField(_ body: Any) {
+        guard let m = body as? [String: Any] else { return }
+        func number(_ key: String) -> Double? {
+            (m[key] as? Double) ?? (m[key] as? NSNumber)?.doubleValue
+        }
+        guard let x = number("x"), let y = number("y"), let w = number("w"), let h = number("h") else { return }
+        // The page measures from the top left. AppKit measures from the bottom left.
+        typingField = NSRect(x: x, y: web.bounds.height - y - h, width: w, height: h)
+    }
+
+    private func isInTypingField(_ event: NSEvent) -> Bool {
+        guard typingField.width > 1, typingField.height > 1 else { return false }
+        return typingField.contains(web.convert(event.locationInWindow, from: nil))
+    }
+
+    private func watchEscape() {
+        stopWatchingEscape()
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.isShown, event.keyCode == 53 else { return event }
+            self.onEscape()
+            return nil
+        }
+    }
+
+    private func stopWatchingEscape() {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+        escapeMonitor = nil
+    }
 }
 
 /// The page reacts to the first click, even while another app is in front.
 final class PanelWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var acceptsFirstResponder: Bool { true }
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { menu.removeAllItems() }
 }
 

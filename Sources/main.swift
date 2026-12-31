@@ -16,6 +16,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         orb.view.onClick = { [weak self] in self?.togglePanel() }
         panel.onTalk = { [weak self] in self?.conversation.buttonPressed(by: $0) }
         panel.onPick = { [weak self] in self?.conversation.pick($0) }
+        panel.onAsk = { [weak self] in self?.conversation.typed($0) }
+        panel.onTyping = { [weak self] in self?.conversation.typingStarted() }
+        panel.onEscape = { [weak self] in
+            guard let self, self.panel.isShown else { return }
+            self.hidePanel()
+        }
         panel.onBirds = { [weak self] in self?.conversation.birds = $0 }
         conversation.onChange = { [weak self] in
             self?.panel.show($0)

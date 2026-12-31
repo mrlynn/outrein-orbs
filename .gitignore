@@ -1,5 +1,6 @@
 Orbs.app/
 Outrein Orbs.app/
 .build-app/
+.build/
 .DS_Store
 dist/
