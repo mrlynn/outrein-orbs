@@ -27,8 +27,11 @@ You can pause the download, close the window, or quit. It goes on from where it 
 | Say hello to a bird | Press **Talk** and say only its name |
 | Move things | Drag the orb, or drag any part of the panel. They move together |
 | Ask something | Click the orb, press **Talk** once, and speak. The bird answers when you pause, then listens again |
+| Type a question | Click the field that says **Ask, or press Talk**, type, and press **Return**. The same bird answers. You can mix typing and talking in one chat |
+| Copy an answer | Press **Copy** beside a finished answer, then paste it into another app |
 | Finish the chat | Say "thanks", or just say nothing |
 | Stop an answer, or the voice | Press **Stop** |
+| Put the panel away | Press **Escape**, or click the orb |
 | Turn the voices off or on | Click the bird icon at the top of your screen, then **Mute Voices** or **Unmute Voices** |
 | Use the menu | Click the small round bird icon at the top of your screen |
 
@@ -63,6 +66,10 @@ Open the panel, press **Talk** once, and then just talk:
 - To finish, say "thanks" or "that's all", or say nothing for about eight seconds. Hiding the panel or pressing **Stop** ends it straight away.
 
 The microphone is only ever on after you press **Talk** or after a bird has spoken to you, and only while the panel is open. The panel says when it is listening, and your Mac shows its orange microphone dot. Other people's voices, or a television, can be taken for yours, so turn **Hands-Free Chat** off in the menu when the room is noisy. If the voices are muted, the bird doesn't listen again.
+
+You can type instead of talking, or type a follow-up after a spoken question. Typing while the panel is listening turns the microphone off and drops what was heard. After a typed question the bird does not start listening by itself: type the next question, or press **Talk**. Return sends the text. Empty text is not sent. Shift and Return starts a new line. The words go to the same model on this Mac as a spoken question, and nothing leaves the Mac. When Outrein is answering and **Show Chats in Outrein** is on, the chat is kept there, the same as a spoken one.
+
+**Copy** appears beside an answer once it is complete. It copies the plain answer text and says **Copied** for a moment.
 
 ## The birds
 
@@ -118,6 +125,12 @@ The earlier robot look is saved as `panel-robots.html`.
 
 You need Xcode's command line tools. This takes a few seconds, then restarts the app. If Outrein 0.8.1 or newer is in Applications, its engine is copied into Orbs.
 
+To run the tests for typing and Copy:
+
+```bash
+swift test
+```
+
 ```bash
 ~/code/orbs/build.sh
 ```
@@ -136,7 +149,7 @@ ORBS_OUTREIN=~/path/to/outrein "$HOME/code/orbs/Outrein Orbs.app/Contents/MacOS/
 2. **The panel.** This is a second clear window. The Mac supplies the glass, and a small built-in web page supplies everything on it. That page is `panel.html`. The app blocks the page from using the internet. *File: `PanelController.swift`*
 3. **Dragging.** If the pointer moves more than a few dots while pressed, it is a drag. Otherwise it is a click. *File: `Windows.swift`*
 4. **The menu bar icon.** Each menu choice calls the same code as clicking or dragging. *Files: `MenuBar.swift`, `CarryMode.swift`*
-5. **The Talk button.** The page tells the app the button was pressed. The app passes microphone sound to the recognizer and sends the words back to the page. *File: `Listener.swift`*
+5. **The Talk button.** The page tells the app the button was pressed. The app passes microphone sound to the recognizer and sends the words back to the page. A typed question takes the same path, without the microphone. *Files: `Listener.swift`, `Conversation.swift`, `PanelInput.swift`*
 6. **The answers.** When you finish speaking, the app sends your words to Outrein, or to its own copy of Outrein's engine, and shows the reply as it arrives. The two swap short messages through a private line that closes when either one stops. *Files: `Outrein.swift`, `Assistant.swift`, `Conversation.swift`*
 7. **Voices, jobs and names.** The page tells the app each bird's voice, job and name. The app reads out each sentence as soon as it is complete, and checks whether your first word was a bird's name. *Files: `Speaker.swift`, `Birds.swift`*
 8. **Natural voices.** Outrein turns each sentence into sound, and the app plays the sounds in order. While one sentence plays, the next is being made. The voice runs on the main processor, so it doesn't slow down the chat model on the graphics chip. *File: `NaturalVoice.swift`*
