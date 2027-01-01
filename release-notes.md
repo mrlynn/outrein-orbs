@@ -18,5 +18,6 @@ It works by itself, and with [Outrein](https://github.com/mrlynn/outrein) if you
 
 - Your voice, questions and answers stay on your Mac. The only downloads are the ones in the setup window.
 - The birds only talk. They can't open files, search the web or use your other apps.
+- With Outrein, ask "What needs me?" to hear what waits across your assistants. This needs an Outrein newer than 0.8.1. If you turned on pull requests in Roost, Outrein asks GitHub about them.
 - Small models make mistakes, so check anything important.
 - There are no automatic updates yet. New versions will appear on this page.

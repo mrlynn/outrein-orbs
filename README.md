@@ -29,6 +29,7 @@ You can pause the download, close the window, or quit. It goes on from where it 
 | Move things | Drag the orb, or drag any part of the panel. They move together. Orbs remembers the place |
 | Ask something | Click the orb, press **Talk** once, and speak. The bird answers when you pause, then listens again |
 | Type a question | Click the field that says **Ask, or press Talk**, type, and press **Return**. The same bird answers. You can mix typing and talking in one chat |
+| Hear what waits for you | Ask "What needs me?", by voice or by typing. See [What needs me?](#what-needs-me) |
 | Copy an answer | Press **Copy** beside a finished answer, then paste it into another app |
 | Finish the chat | Say "thanks", or just say nothing |
 | Stop an answer, or the voice | Press **Stop** |
@@ -80,6 +81,17 @@ You can type instead of talking, or type a follow-up after a spoken question. Ty
 
 **Copy** appears beside an answer once it is complete. It copies the plain answer text and says **Copied** for a moment.
 
+## What needs me?
+
+Ask any bird "What needs me?" or "Is anything waiting for me?", and it tells you what waits across your assistants: Outrein itself, Claude Code, Codex, your pull requests, and everything else that Roost shows in Outrein. You hear how many things wait, for which assistant, and what the first three are called. Then you can ask "Which one is first?"
+
+- It needs a version of Outrein that knows the question. An older one lets its model answer, and a model can't see what waits, so update Outrein if the answer makes no sense.
+- Outrein's window can be open or closed. With it closed, only the tools you turned on in Roost are checked, at the moment you ask. If one doesn't answer, the bird says so.
+- It has to be the whole question, with or without the bird's name. Inside a longer sentence, it's answered like any other.
+- No model is involved. What an assistant is asking you isn't read out, only the name of the work. Answer it in that assistant, or in Roost.
+- If you turned on pull requests in Roost, Outrein asks GitHub about them. Nothing else goes online.
+- Without Outrein, the bird can't see your other assistants. An engine that knows the question says so.
+
 ## The birds
 
 | Bird | Job | Voice | If that isn't available |
@@ -112,7 +124,7 @@ Orbs looks for something to answer each time it wakes up:
 Orbs picks the smaller one if the disk is short of space. The files are in `~/Library/Application Support/Outrein Orbs/engine`. Delete that folder to free the space. Without Outrein, chats are never saved.
 
 - **It stays on your Mac.** Neither way ever uses a cloud model. The only downloads are the ones in the setup window.
-- **It only talks.** It can't open files, search the web or use your other apps, so Scout can't look things up and Rook can't open your code from here.
+- **It only talks.** It can't open files, search the web or use your other apps, so Scout can't look things up and Rook can't open your code from here. The one exception is [What needs me?](#what-needs-me), which Outrein answers itself.
 - **It remembers the chat.** You can ask follow-up questions. After ten quiet minutes, or when you reopen Orbs, it starts a new chat.
 - **Answers start quickly.** In testing the bird began speaking about 1 to 3 seconds after the question. Pressing Talk starts loading the model, which takes about 2 seconds, or up to about 20 the first time after your Mac starts.
 - **Ask for more thought when you need it.** To be quick, the birds answer without thinking first, so they can slip on tricky questions. Say "think hard about this" and the bird takes up to about half a minute before it answers.
